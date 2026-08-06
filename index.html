@@ -128,7 +128,7 @@ function T(d,g){
   let jorn = getJornadaLinha(linha);
   let horas = {};
   Jo(jorn).forEach(h=>{
-    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:h.meta||jorn.metaHora||100}
+    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:jorn.metaHora}
   });
   return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
