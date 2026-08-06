@@ -75,7 +75,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// ===== JORNADA =====
 function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
 function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
 function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
@@ -92,11 +91,9 @@ function Jo(e){
   return n;
 }
 
-let linhas=[], jornada=Ks(), producaoData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
+let linhas=[], jornada=Ks(), producaoData={}, linhaSel=localStorage.getItem('linhaSel')||"AUT01", dataSel=localStorage.getItem('dataSel')||new Date().toISOString().slice(0,10);
 
-function getJornadaLinha(linha){ 
-  try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } 
-}
+function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
 function k(linha,data){ return `${linha}_${data}` }
 
 function T(linha,data){
@@ -108,7 +105,6 @@ function T(linha,data){
   Jo(jorn).forEach(h=>{ horas[h.key]={producao:0, defeito:0, defeitoNome:"", defeitos:[], aprovada:0, obs:"", meta:h.meta, descricaoDefeito:""}; });
   return {linhaId:linha, data, liderDia: linhaObj?.config?.liderPadrao||"", produto: linhaObj?.config?.nomeProduto||"", op: linhaObj?.config?.numeroOP||"", horas, paradas:[], updatedAt: Date.now()};
 }
-
 function normalizar(d){
   if(!d) return [];
   if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
@@ -119,9 +115,7 @@ function normalizar(d){
 function totalHora(d){ return normalizar(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0); }
 
 function saveProducao(linha,data,dados){
-  // Atualiza cache local instantâneo para UI responsiva
   producaoData[k(linha,data)]=dados;
-  // Sincroniza campos legados para compatibilidade com qualidade/andamento
   Object.values(dados.horas).forEach(h=>{
     const lista=normalizar(h);
     if(lista.length>0){ 
@@ -134,7 +128,7 @@ function saveProducao(linha,data,dados){
   });
   dados.updatedAt=Date.now();
   set(ref(db,'producao/'+k(linha,data)), dados);
-  render();
+  // NÃO chama render aqui, deixa o onValue renderizar para evitar duplo render
 }
 
 function render(){
@@ -146,16 +140,16 @@ function render(){
   const totalDef=Object.values(curr.horas).reduce((a,b)=>a+totalHora(b),0);
   const totalMeta=Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
 
+  // Atualiza selects sem recriar o elemento
   const sel=document.getElementById('selLinha');
-  if(sel){
+  if(sel && linhas.length>0){
     const curVal=sel.value||linhaSel;
-    sel.innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===curVal?'selected':''}>${l.codigo} - ${l.config?.nomeProduto||''} - OP ${l.config?.numeroOP||''}</option>`).join('') || `<option>Nenhuma linha cadastrada</option>`;
-    if(linhas.length>0){
-      if(!linhas.find(l=>l.id===curVal)) linhaSel=linhas[0].id; 
-      else linhaSel=curVal;
-    }
+    const htmlOpts=linhas.map(l=>`<option value="${l.id}" ${l.id===curVal?'selected':''}>${l.codigo} - ${l.config?.nomeProduto||''} - OP ${l.config?.numeroOP||''}</option>`).join('');
+    if(sel.innerHTML!==htmlOpts) sel.innerHTML=htmlOpts;
+    if(!linhas.find(l=>l.id===curVal)) linhaSel=linhas[0].id;
   }
-  document.getElementById('selData').value=dataSel;
+  const dataEl=document.getElementById('selData');
+  if(dataEl) dataEl.value=dataSel;
 
   document.getElementById('root').innerHTML=`
     <div class="grid grid-cols-3 gap-2 mb-3">
@@ -173,42 +167,21 @@ function render(){
           const d=curr.horas[h.key]||{producao:0,defeitos:[],obs:"",meta:h.meta};
           const lista=normalizar(d);
           const tot=totalHora(d);
-          const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]"><div><span class="font-bold">${df.nome}</span><span class="text-[9px] text-zinc-500"> ${df.descricao||''}</span></div><div class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-1.5 font-bold">${df.qtd}</span><button data-rem="${h.key}" data-idx="${idx}" class="w-4 h-4 bg-zinc-900 text-white rounded-full text-[10px]">×</button></div></div>`).join('');
+          const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]"><div><span class="font-bold">${df.nome}</span><span class="text-[9px] text-zinc-500"> ${df.descricao||''}</span></div><div class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-1.5 font-bold">${df.qtd}</span><button type="button" data-rem="${h.key}" data-idx="${idx}" class="w-4 h-4 bg-zinc-900 text-white rounded-full text-[10px]">×</button></div></div>`).join('');
           return `<div class="grid grid-cols-12 gap-1.5 items-center border rounded-lg p-1.5 ${d.producao>0?'bg-white border-zinc-300':'bg-zinc-50'}">
             <div class="col-span-2 mono font-bold text-[10px]">${h.key} ${h.parcial?'<span class="text-[8px] text-amber-600">*parcial</span>':''}<div class="text-[8px] font-normal text-zinc-500">Meta ${h.meta}</div></div>
             <div class="col-span-3"><label class="text-[8px] font-bold tracking-widest">PRODUZIDO</label><input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-full border-2 ${d.producao>=h.meta?'border-emerald-300 bg-emerald-50':'border-zinc-900'} rounded-full px-2 py-1.5 text-[11px] font-black text-center outline-none focus:border-zinc-900"></div>
-            <div class="col-span-4"><div class="flex justify-between bg-white rounded-full px-2 py-1 border text-[9px] font-bold mb-1"><span class="${tot>0?'text-red-600':'text-zinc-500'}">DEFEITOS: ${tot}</span><button data-open="${h.key}" class="bg-red-600 text-white rounded-full px-2 py-0.5 hover:bg-red-700">+ ADD</button></div><div class="space-y-1 max-h-[60px] overflow-auto">${chips||'<span class="text-[9px] text-zinc-400">Nenhum defeito</span>'}</div></div>
+            <div class="col-span-4"><div class="flex justify-between bg-white rounded-full px-2 py-1 border text-[9px] font-bold mb-1"><span class="${tot>0?'text-red-600':'text-zinc-500'}">DEFEITOS: ${tot}</span><button type="button" data-open="${h.key}" class="bg-red-600 text-white rounded-full px-2 py-0.5 hover:bg-red-700">+ ADD</button></div><div class="space-y-1 max-h-[60px] overflow-auto">${chips||'<span class="text-[9px] text-zinc-400">Nenhum defeito</span>'}</div></div>
             <div class="col-span-3"><label class="text-[8px] font-bold tracking-widest">OBS</label><input data-hora="${h.key}" data-field="obs" value="${d.obs||''}" placeholder="Obs..." class="w-full border rounded-full px-2 py-1.5 text-[10px] outline-none focus:border-zinc-900"></div>
           </div>`
         }).join('')}
       </div>
       <div class="mt-3 flex gap-2">
-        <button id="btnExportCSV" class="border rounded-full px-3 py-1.5 text-[10px] font-bold">EXPORTAR CSV DO DIA</button>
+        <button type="button" id="btnExportCSV" class="border rounded-full px-3 py-1.5 text-[10px] font-bold">EXPORTAR CSV DO DIA</button>
         <span class="text-[10px] text-zinc-400 self-center">Salvamento automático no Firebase • Chave: ${linhaSel}_${dataSel}</span>
       </div>
     </div>
   `;
-
-  document.querySelectorAll('input[data-hora]').forEach(inp=>{
-    inp.addEventListener('change', e=>{
-      const hora=e.target.dataset.hora, field=e.target.dataset.field;
-      let novoHoras={...curr.horas};
-      let val= field==='obs'? e.target.value : parseInt(e.target.value)||0;
-      novoHoras[hora]={...(novoHoras[hora]||{producao:0,defeitos:[],obs:"",meta:100}), [field]:val};
-      saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
-    });
-  });
-
-  document.getElementById('btnExportCSV')?.addEventListener('click', ()=>{
-    let csv="Hora,Produzido,Meta,Defeitos,DefeitosDetalhe,Obs\n";
-    horasList.forEach(h=>{
-      const d=curr.horas[h.key]||{};
-      const defDet=normalizar(d).map(x=>`${x.nome}:${x.qtd}`).join('|');
-      csv+=`${h.key},${d.producao||0},${h.meta},${totalHora(d)},"${defDet}","${(d.obs||'').replace(/"/g,'')}"\n`;
-    });
-    const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
-    const a=document.createElement('a'); a.href=url; a.download=`producao_${linhaSel}_${dataSel}.csv`; a.click();
-  });
 }
 
 function totalPorNome(){
@@ -258,22 +231,93 @@ function addModal(){
   atualizarModal();
 }
 
+// ===== EVENTOS ÚNICOS - DELEGAÇÃO (CORRIGIDO) =====
 document.addEventListener('click', e=>{
-  const open=e.target.closest('[data-open]'); if(open){ abrirModal(open.dataset.open); return; }
-  const rem=e.target.closest('[data-rem]'); if(rem){ const hora=rem.dataset.rem, idx=parseInt(rem.dataset.idx); const curr=T(linhaSel,dataSel); let novoHoras={...curr.horas}; let lista=normalizar(novoHoras[hora]); lista.splice(idx,1); novoHoras[hora].defeitos=lista; saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras}); return; }
-  if(e.target.classList.contains('sugestao')){ document.getElementById('m_nome').value=e.target.textContent; }
-  if(e.target.id==='fecharModal' || e.target.id==='modalDefeito'){ document.getElementById('modalDefeito').style.display='none'; }
-  if(e.target.id==='m_add'){ addModal(); }
-  if(e.target.id==='m_salvar'){ if(document.getElementById('m_nome').value.trim()) addModal(); document.getElementById('modalDefeito').style.display='none'; }
-  if(e.target.id==='m_mais'){ document.getElementById('m_qtd').value=(parseInt(document.getElementById('m_qtd').value)||0)+1; }
-  if(e.target.id==='m_menos'){ const v=(parseInt(document.getElementById('m_qtd').value)||1)-1; document.getElementById('m_qtd').value=v<1?1:v; }
+  const open=e.target.closest('[data-open]'); 
+  if(open){ 
+    e.preventDefault();
+    abrirModal(open.dataset.open); 
+    return; 
+  }
+  const rem=e.target.closest('[data-rem]'); 
+  if(rem){ 
+    e.preventDefault();
+    const hora=rem.dataset.rem, idx=parseInt(rem.dataset.idx); 
+    const curr=T(linhaSel,dataSel); 
+    let novoHoras={...curr.horas}; 
+    let lista=normalizar(novoHoras[hora]||{defeitos:[]}); 
+    lista.splice(idx,1); 
+    if(!novoHoras[hora]) novoHoras[hora]={producao:0,defeitos:[],obs:"",meta:100};
+    novoHoras[hora].defeitos=lista; 
+    saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras}); 
+    return; 
+  }
+  if(e.target.classList.contains('sugestao')){ 
+    document.getElementById('m_nome').value=e.target.textContent; 
+  }
+  if(e.target.id==='fecharModal' || e.target.id==='modalDefeito'){ 
+    document.getElementById('modalDefeito').style.display='none'; 
+  }
+  if(e.target.id==='m_add'){ 
+    e.preventDefault();
+    addModal(); 
+  }
+  if(e.target.id==='m_salvar'){ 
+    e.preventDefault();
+    if(document.getElementById('m_nome').value.trim()) addModal(); 
+    document.getElementById('modalDefeito').style.display='none'; 
+  }
+  if(e.target.id==='m_mais'){ 
+    e.preventDefault();
+    document.getElementById('m_qtd').value=(parseInt(document.getElementById('m_qtd').value)||0)+1; 
+  }
+  if(e.target.id==='m_menos'){ 
+    e.preventDefault();
+    const v=(parseInt(document.getElementById('m_qtd').value)||1)-1; 
+    document.getElementById('m_qtd').value=v<1?1:v; 
+  }
+  if(e.target.id==='btnExportCSV'){
+    e.preventDefault();
+    const curr=T(linhaSel,dataSel);
+    const linhaAtual=linhas.find(l=>l.id===linhaSel);
+    const jornadaAtual=getJornadaLinha(linhaAtual);
+    const horasList=Jo(jornadaAtual);
+    let csv="Hora,Produzido,Meta,Defeitos,DefeitosDetalhe,Obs\n";
+    horasList.forEach(h=>{
+      const d=curr.horas[h.key]||{};
+      const defDet=normalizar(d).map(x=>`${x.nome}:${x.qtd}`).join('|');
+      csv+=`${h.key},${d.producao||0},${h.meta},${totalHora(d)},"${defDet}","${(d.obs||'').replace(/"/g,'')}"\n`;
+    });
+    const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=`producao_${linhaSel}_${dataSel}.csv`; a.click();
+  }
 });
 
-document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
-document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+// Delegação para inputs - corrige travamento
+document.addEventListener('change', e=>{
+  const inp=e.target.closest('input[data-hora]');
+  if(!inp) return;
+  const hora=inp.dataset.hora, field=inp.dataset.field;
+  const curr=T(linhaSel,dataSel);
+  let novoHoras={...curr.horas};
+  let val= field==='obs'? inp.value : parseInt(inp.value)||0;
+  if(!novoHoras[hora]) novoHoras[hora]={producao:0,defeitos:[],obs:"",meta:100};
+  novoHoras[hora]={...novoHoras[hora], [field]:val};
+  saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
+});
 
-// ===== FIREBASE ONLINE SYNC =====
-// Verifica conexão real com Firebase
+document.getElementById('selLinha').addEventListener('change', e=>{ 
+  linhaSel=e.target.value; 
+  localStorage.setItem('linhaSel', linhaSel);
+  render(); 
+});
+document.getElementById('selData').addEventListener('change', e=>{ 
+  dataSel=e.target.value; 
+  localStorage.setItem('dataSel', dataSel);
+  render(); 
+});
+
+// ===== FIREBASE =====
 onValue(ref(db,'.info/connected'), snap=>{
   if(snap.val()===true){
     document.getElementById('txtStatus').textContent='ONLINE';
@@ -296,22 +340,12 @@ onValue(ref(db,'linhas'), snap=>{
     }
   }catch(e){ console.error(e); }
   render();
-}, (err)=>{
-  console.error('Firebase erro linhas:', err);
-  document.getElementById('txtStatus').textContent='ERRO: '+err.message;
-  document.getElementById('bolinha').className='w-2 h-2 bg-red-500 rounded-full';
 });
 
 onValue(ref(db,'producao'), snap=>{ 
-  if(snap.val()) {
-    producaoData=snap.val(); 
-    render(); 
-  } else {
-    producaoData={};
-    render();
-  }
-}, (err)=>{
-  console.error('Firebase erro producao:', err);
+  if(snap.val()) producaoData=snap.val(); 
+  else producaoData={};
+  render();
 });
 
 render();
