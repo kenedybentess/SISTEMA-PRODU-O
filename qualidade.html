@@ -31,102 +31,71 @@
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
-const firebaseConfig = {
-  apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
-  authDomain: "sistema-de-producao-d20df.firebaseapp.com",
-  databaseURL: "https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",
-  projectId: "sistema-de-producao-d20df",
-  storageBucket: "sistema-de-producao-d20df.firebasestorage.app",
-  messagingSenderId: "104285628618",
-  appId: "1:104285628618:web:73e33818c283122b9a2c33"
-};
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
-
+const firebaseConfig = {apiKey:"AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",authDomain:"sistema-de-producao-d20df.firebaseapp.com",databaseURL:"https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",projectId:"sistema-de-producao-d20df",storageBucket:"sistema-de-producao-d20df.firebasestorage.app",messagingSenderId:"104285628618",appId:"1:104285628618:web:73e33818c283122b9a2c33"};
+const app=initializeApp(firebaseConfig); const db=getDatabase(app);
 let isConnected=false;
-onValue(ref(db,'.info/connected'), snap=>{
-  isConnected=!!snap.val();
-  document.getElementById('bolinha').className='w-2 h-2 '+(isConnected?'bg-emerald-500 animate-pulse':'bg-red-500')+' rounded-full';
-  document.getElementById('txtStatus').textContent=isConnected?'ONLINE':'OFFLINE';
-});
-
-function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
-function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
-function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
-function Jo(e){
-  let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim);
-  let metaBase=e.metaHora||100;
-  while(t<r){
-    if(t>=l && t<u){ t=u; continue; }
-    let i=t+60;
-    if(t<l && i>l){ let dur=l-t; n.push({key:Do(t), label:Do(t)+' - '+Do(l), inicio:t, fim:l, duracao:dur, meta:Math.round(metaBase*dur/60)}); t=u; continue; }
-    let fimReal=Math.min(i,r); if(fimReal>l && t<l){ fimReal=l; } let dur=fimReal-t; if(dur<=0){ t=i; continue; }
-    let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60);
-    n.push({key:Do(t), label:Do(t)+' - '+Do(fimReal), inicio:t, fim:fimReal, duracao:dur, meta:metaProp});
-    t=fimReal; if(t===l) t=u;
-  }
-  return n;
-}
-
-let linhas=[], jornada=Ks(), linhaSel="", dataSel=new Date().toISOString().slice(0,10);
-let cacheQualDia={horas:{}}, cacheProdDia={horas:{}};
-
-function k(linha,data){ return `${linha}_${data}`; }
-function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
-function normalizarProd(d){
-  if(!d) return [];
-  if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
-  if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome);
-  return [];
-}
-
-async function salvarQualidade(horaKey, campo, valor){
-  const diaKey=k(linhaSel,dataSel);
-  if(!cacheQualDia.horas[horaKey]) cacheQualDia.horas[horaKey]={inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""};
-  cacheQualDia.horas[horaKey][campo]=valor;
-  await set(ref(db, `qualidade/${diaKey}/horas/${horaKey}/${campo}`), valor);
-  await set(ref(db, `qualidade/${diaKey}/linha`), linhaSel);
-  await set(ref(db, `qualidade/${diaKey}/data`), dataSel);
-  console.log('QUALIDADE salvo', diaKey, horaKey, campo, valor);
-}
-
+onValue(ref(db,'.info/connected'), snap=>{isConnected=!!snap.val(); document.getElementById('bolinha').className='w-2 h-2 '+(isConnected?'bg-emerald-500 animate-pulse':'bg-red-500')+' rounded-full'; document.getElementById('txtStatus').textContent=isConnected?'ONLINE':'OFFLINE';});
+function Ks(){return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100}}
+function Su(e){let [n,t]=e.split(":").map(Number); return n*60+t}
+function Do(e){let n=Math.floor(e/60),t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}`}
+function Jo(e){let n=[],t=Su(e.inicio),r=Su(e.fim),l=Su(e.almocoInicio),u=Su(e.almocoFim),metaBase=e.metaHora||100; while(t<r){if(t>=l&&t<u){t=u;continue;} let i=t+60; if(t<l&&i>l){let dur=l-t; n.push({key:Do(t),label:Do(t)+' - '+Do(l),inicio:t,fim:l,duracao:dur,meta:Math.round(metaBase*dur/60)}); t=u; continue;} let fimReal=Math.min(i,r); if(fimReal>l&&t<l){fimReal=l;} let dur=fimReal-t; if(dur<=0){t=i;continue;} let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60); n.push({key:Do(t),label:Do(t)+' - '+Do(fimReal),inicio:t,fim:fimReal,duracao:dur,meta:metaProp}); t=fimReal; if(t===l) t=u;} return n;}
+let linhas={}, linhaSel="", dataSel=new Date().toISOString().slice(0,10);
+let cacheQualDia={horas:{}}, cacheProdDia={horas:{},paradas:[]}, producaoGeral={};
+let jornada=Ks();
+function k(linha,data){return `${linha}_${data}`;}
+function getJornadaLinha(linha){try{return linha?.config?.jornada || linha?.jornada || jornada;}catch(e){return jornada;}}
+function normalizarProd(d){if(!d) return []; if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome); if(d.defeitos&&typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome); return [];}
+function formatarDuracao(min){if(min<60) return `${min} min`; const h=Math.floor(min/60),m=min%60; return `${h}h ${m>0?m+'min':''}`;}
+function calcularAcumuladoOP(linhaId){let total=0; Object.entries(producaoGeral).forEach(([key,val])=>{if(key.startsWith(linhaId+'_')&&val&&val.horas){Object.values(val.horas).forEach(h=>{total+=Number(h.producao||0);});}}); return total;}
+async function salvarQualidadeCorrigido(horaKey,campo,valor){const diaKey=k(linhaSel,dataSel); if(!cacheQualDia.horas[horaKey]) cacheQualDia.horas[horaKey]={inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""}; cacheQualDia.horas[horaKey][campo]=valor; await set(ref(db, `qualidade/${diaKey}/horas/${horaKey}/${campo}`), valor); await set(ref(db, `qualidade/${diaKey}/linha`), linhaSel); await set(ref(db, `qualidade/${diaKey}/data`), dataSel);}
 function render(){
   const sel=document.getElementById('selLinha');
-  if(sel){
-    const cur=sel.value||linhaSel;
-    sel.innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.id}</option>`).join('')||`<option>${linhaSel}</option>`;
-    if(linhas.find(l=>l.id===cur)) linhaSel=cur; else if(linhas.length>0&&!linhaSel) linhaSel=linhas[0].id;
-    sel.value=linhaSel;
-  }
+  if(sel){const cur=sel.value||linhaSel; sel.innerHTML=Object.values(linhas).map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.id} - OP ${l.config?.numeroOP||''}</option>`).join('')||`<option>${linhaSel}</option>`; if(linhas[cur]) linhaSel=cur; else if(Object.keys(linhas).length>0&&!linhaSel) linhaSel=Object.keys(linhas)[0]; sel.value=linhaSel;}
   document.getElementById('selData').value=dataSel;
-  const linhaObj=linhas.find(l=>l.id===linhaSel);
+  const linhaObj=linhas[linhaSel]||{config:{}};
+  const cfg=linhaObj.config||{};
   const jornadaLinha=getJornadaLinha(linhaObj)||jornada;
   let horasList=Jo(jornadaLinha);
-  // FIX: une horas da produção com jornada pra não sumir
   const prodKeys=Object.keys(cacheProdDia.horas||{});
-  prodKeys.forEach(pk=>{
-    if(!horasList.find(h=>h.key===pk)){
-      horasList.push({key:pk, label:pk, inicio:0, fim:0, meta:jornadaLinha.metaHora||100});
-    }
-  });
+  prodKeys.forEach(pk=>{ if(!horasList.find(h=>h.key===pk)){ horasList.push({key:pk,label:pk,inicio:0,fim:0,meta:jornadaLinha.metaHora||100}); } });
   horasList.sort((a,b)=> (a.inicio||0)-(b.inicio||0) || a.key.localeCompare(b.key));
-
   const totalProd=Object.values(cacheProdDia.horas||{}).reduce((a,b)=>a+Number(b.producao||0),0);
   const totalInsp=Object.values(cacheQualDia.horas||{}).reduce((a,b)=>a+Number(b.inspecionado||0),0);
   const totalAprov=Object.values(cacheQualDia.horas||{}).reduce((a,b)=>a+Number(b.aprovado||0),0);
   const totalReprov=Object.values(cacheQualDia.horas||{}).reduce((a,b)=>a+Number(b.reprovado||0),0);
-  const totalDefProd=Object.values(cacheProdDia.horas||{}).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+Number(df.qtd||0),0),0);
+  const totalParadaMin=(cacheProdDia.paradas||[]).reduce((a,b)=>a+Number(b.duracao||0),0);
+  const qtdOP=Number(cfg.quantidadeOP||0);
+  const acumulado=calcularAcumuladoOP(linhaSel);
+  const falta=Math.max(0,qtdOP-acumulado);
+  const pctOP=qtdOP>0?(acumulado/qtdOP*100).toFixed(1):0;
 
   document.getElementById('root').innerHTML=`
+    <div class="bg-white border-2 ${falta===0&&qtdOP>0?'border-emerald-400':'border-zinc-900'} rounded-[16px] p-3 mb-4">
+      <div class="flex justify-between items-center flex-wrap gap-2">
+        <div><div class="font-black text-[11px] tracking-widest">📦 OP ${cfg.numeroOP||'SEM OP'} • ${cfg.nomeProduto||''} • Qtd OP ${qtdOP.toLocaleString('pt-BR')}</div><div class="text-[10px] text-zinc-600">Acumulado total linha ${linhaSel}: <b>${acumulado.toLocaleString('pt-BR')}</b> • Hoje: ${totalProd}</div></div>
+        <div class="text-right"><div class="text-[10px] text-zinc-500">FALTA PARA CONCLUIR OP</div><div class="text-[20px] font-black ${falta===0&&qtdOP>0?'text-emerald-600':'text-amber-600'}">${falta.toLocaleString('pt-BR')} un</div><div class="text-[10px]">${pctOP}% concluído</div></div>
+      </div>
+      <div class="w-full bg-zinc-200 rounded-full h-2 mt-2"><div class="h-2 rounded-full ${falta===0&&qtdOP>0?'bg-emerald-500':'bg-zinc-900'}" style="width:${Math.min(100,pctOP)}%"></div></div>
+    </div>
+
     <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4">
-      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO (PROD) - SYNC</div><div class="text-[20px] font-black">${totalProd}</div><div class="text-[10px] text-red-600">${totalDefProd} defeitos produção</div></div>
+      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO (SYNC)</div><div class="text-[20px] font-black">${totalProd}</div><div class="text-[10px] text-amber-700">${formatarDuracao(totalParadaMin)} em paradas</div></div>
       <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">INSPECIONADO</div><div class="text-[20px] font-black">${totalInsp}</div></div>
       <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[10px] font-bold text-emerald-700">APROVADO</div><div class="text-[20px] font-black text-emerald-700">${totalAprov}</div></div>
       <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] font-bold text-red-700">REPROVADO</div><div class="text-[20px] font-black text-red-600">${totalReprov}</div></div>
-      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">LINHA • DATA • SYNC</div><div class="text-[11px] font-black mono">${linhaSel} • ${dataSel}</div><div class="text-[9px] text-emerald-400">Prod keys: ${prodKeys.length} • ${isConnected?'ONLINE':'OFFLINE'}</div></div>
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3"><div class="text-[10px] font-bold text-amber-800">PARADAS LINHA</div><div class="text-[18px] font-black text-amber-700">${(cacheProdDia.paradas||[]).length} paradas</div><div class="text-[10px] text-amber-800">${formatarDuracao(totalParadaMin)} total</div></div>
     </div>
+
+    ${(cacheProdDia.paradas||[]).length>0?`
+    <div class="bg-white border border-amber-200 rounded-xl p-3 mb-4">
+      <h3 class="font-black text-[11px] tracking-widest mb-2">⏸️ PARADAS REGISTRADAS NA PRODUÇÃO • ${linhaSel} • ${dataSel}</h3>
+      <div class="space-y-1">
+        ${(cacheProdDia.paradas||[]).map(p=>`<div class="flex justify-between border rounded-xl px-3 py-1.5 bg-amber-50/50 text-[11px]"><span><b>${p.inicio}-${p.fim}</b> • ${p.categoria} • ${p.motivo} <span class="bg-zinc-900 text-white rounded-full px-2 py-0.5 text-[9px] ml-1">${formatarDuracao(p.duracao)}</span></span><span class="text-[9px] text-zinc-500">${p.obs||''}</span></div>`).join('')}
+      </div>
+    </div>`:''}
+
     <div class="bg-white border rounded-xl p-3">
-      <h3 class="font-black text-[11px] tracking-widest mb-3">INSPEÇÃO HORA A HORA - PRODUÇÃO SINCRONIZADA EM TEMPO REAL</h3>
+      <h3 class="font-black text-[11px] tracking-widest mb-3">INSPEÇÃO HORA A HORA - PRODUÇÃO SINCRONIZADA</h3>
       <div class="space-y-2">
         ${horasList.map(h=>{
           const p=cacheProdDia.horas[h.key];
@@ -134,9 +103,9 @@ function render(){
           const prodQtd=p?Number(p.producao||0):0;
           const listaDef=p?normalizarProd(p):[];
           const chipsDef=listaDef.map(df=>`<span class="inline-flex bg-red-50 border border-red-200 text-red-700 rounded-full px-2 py-0.5 text-[9px] font-bold mr-1">${df.nome}:${df.qtd}</span>`).join('')||'<span class="text-[10px] text-zinc-400">Sem defeito</span>';
-          return `<div class="grid grid-cols-12 gap-2 items-start border rounded-xl p-2 ${prodQtd>0?'border-emerald-300 bg-emerald-50/20':''}">
+          return `<div class="grid grid-cols-12 gap-2 items-start border rounded-xl p-2 ${prodQtd>0?'border-emerald-200':''}">
             <div class="col-span-1 font-black mono text-[11px] pt-2">${h.key}</div>
-            <div class="col-span-2 ${prodQtd>0?'bg-emerald-50 border-emerald-200':'bg-zinc-50'} border rounded-xl p-2 text-center"><div class="text-[20px] font-black ${prodQtd>0?'text-zinc-900':'text-zinc-400'}">${prodQtd}</div><div class="text-[9px] text-zinc-500">produzido ${prodQtd>0?'✓ SYNC':'(vazio)'}</div><div class="text-[8px] text-zinc-400">${p?.obs||''}</div></div>
+            <div class="col-span-2 ${prodQtd>0?'bg-emerald-50 border-emerald-200':'bg-zinc-50'} border rounded-xl p-2 text-center"><div class="text-[20px] font-black">${prodQtd}</div><div class="text-[9px] text-zinc-500">produzido</div></div>
             <div class="col-span-3 border border-red-100 bg-red-50/30 rounded-xl p-2"><div class="text-[8px] font-bold text-zinc-500 mb-1">DEFEITOS PRODUÇÃO</div><div class="flex flex-wrap gap-1">${chipsDef}</div></div>
             <div class="col-span-6 grid grid-cols-12 gap-1">
               <div class="col-span-3"><label class="text-[8px] font-bold">INSPECIONADO</label><input data-hora="${h.key}" data-field="inspecionado" type="number" value="${q.inspecionado||0}" class="campo-qual w-full border-2 border-zinc-900 rounded-full px-2 py-2 text-[11px] font-black text-center"></div>
@@ -158,40 +127,35 @@ function render(){
         const cur=cacheQualDia.horas[hora]||{};
         const reprov=Number(cur.reprovado||0), retr=Number(cur.retrabalho||0);
         const novoAprov=Math.max(0, val-reprov-retr);
-        await salvarQualidade(hora,'aprovado', novoAprov);
+        await salvarQualidadeCorrigido(hora,'aprovado', novoAprov);
       }
-      await salvarQualidade(hora, field, val);
+      await salvarQualidadeCorrigido(hora, field, val);
     });
     inp.addEventListener('blur', async e=>{
       const hora=e.target.dataset.hora, field=e.target.dataset.field;
       let val=field==='obs'?e.target.value:parseInt(e.target.value)||0;
-      await salvarQualidade(hora, field, val);
+      await salvarQualidadeCorrigido(hora, field, val);
     });
   });
 }
-
-document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; subscribeDia(); });
-document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; subscribeDia(); });
-
-let unsubProd=null, unsubQual=null;
+document.getElementById('selLinha').addEventListener('change', e=>{linhaSel=e.target.value; subscribeDia();});
+document.getElementById('selData').addEventListener('change', e=>{dataSel=e.target.value; subscribeDia();});
+let unsubProd=null, unsubQual=null, unsubGeral=null;
 function subscribeDia(){
   if(unsubProd) unsubProd(); if(unsubQual) unsubQual();
   const diaKey=k(linhaSel,dataSel);
   if(!linhaSel) return;
-  console.log('QUALIDADE ouvindo producao/'+diaKey+' e qualidade/'+diaKey);
   unsubProd=onValue(ref(db, `producao/${diaKey}`), snap=>{
     const val=snap.val();
-    if(val&&val.horas) cacheProdDia=val;
-    else cacheProdDia={horas:{}};
-    console.log('PROD SYNC', diaKey, cacheProdDia);
+    if(val){cacheProdDia=val; if(!cacheProdDia.horas) cacheProdDia.horas={}; if(!cacheProdDia.paradas) cacheProdDia.paradas=[]; if(cacheProdDia.paradas&&typeof cacheProdDia.paradas==='object'&&!Array.isArray(cacheProdDia.paradas)) cacheProdDia.paradas=Object.values(cacheProdDia.paradas);} else cacheProdDia={horas:{},paradas:[]};
     render();
   });
   unsubQual=onValue(ref(db, `qualidade/${diaKey}`), snap=>{
     const val=snap.val();
     if(val&&val.horas) cacheQualDia=val;
-    else if(val){ cacheQualDia={horas: val.horas||{}}; } 
+    else if(val){ cacheQualDia={horas: val.horas||{}}; }
     else {
-      const jorn=getJornadaLinha(linhas.find(l=>l.id===linhaSel))||jornada;
+      const jorn=getJornadaLinha(linhas[linhaSel])||jornada;
       const horas={};
       Jo(jorn).forEach(h=>{ horas[h.key]={inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""}; });
       cacheQualDia={horas};
@@ -199,13 +163,9 @@ function subscribeDia(){
     render();
   });
 }
-
-onValue(ref(db,'linhas'), snap=>{
-  const val=snap.val();
-  if(val){ linhas=Object.values(val); if(!linhaSel&&linhas.length>0) linhaSel=linhas[0].id; }
-  render(); subscribeDia();
-});
-onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); });
+onValue(ref(db,'linhas'), snap=>{const val=snap.val(); if(val){linhas=val; if(!linhaSel&&Object.keys(linhas).length>0) linhaSel=Object.keys(linhas)[0];} render(); subscribeDia();});
+onValue(ref(db,'jornada'), snap=>{if(snap.val()) jornada=snap.val(); render();});
+unsubGeral=onValue(ref(db,'producao'), snap=>{producaoGeral=snap.val()||{}; render();});
 render();
 </script>
 </body></html>
