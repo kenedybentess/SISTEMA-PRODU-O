@@ -220,7 +220,19 @@ function T(d,g){
 
 
 function saveProducao(linha, data, dados){
+  // Atualiza local instantaneamente para somar na hora
+  producaoData[k(linha,data)] = dados;
+  // Garante que total de defeitos está somado corretamente antes de salvar
+  Object.values(dados.horas).forEach(h=>{
+    if(Array.isArray(h.defeitos) && h.defeitos.length>0){
+      const tot = h.defeitos.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+      h.defeito = tot;
+      h.defeitoNome = h.defeitos.map(d=>`${d.nome}:${d.qtd}`).join(', ');
+    }
+  });
   set(ref(db, 'producao/'+k(linha,data)), dados);
+  // Força render imediato para mostrar soma sem esperar Firebase
+  setTimeout(()=>render(), 50);
 }
 
 function render(){
