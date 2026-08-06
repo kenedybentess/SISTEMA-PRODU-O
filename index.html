@@ -51,6 +51,50 @@
   </div>
 </div>
 
+
+<!-- MODAL DEFEITOS FLUTUANTE -->
+<div id="modalDefeito" style="display:none; position:fixed; inset:0; z-index:10001; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
+  <div class="bg-white rounded-[20px] max-w-[420px] w-full p-5 shadow-2xl">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="font-black text-[13px] tracking-widest">🔴 ADICIONAR DEFEITO</h2>
+      <button id="fecharModalDefeito" class="w-8 h-8 rounded-full bg-zinc-100">✕</button>
+    </div>
+    <div class="bg-zinc-50 border rounded-xl p-3 mb-3">
+      <div class="text-[10px] font-bold text-zinc-500">HORA</div>
+      <div id="modalDefeitoHora" class="text-[18px] font-black mono">07:00</div>
+      <div id="modalDefeitoLista" class="mt-2 space-y-1 max-h-[140px] overflow-auto"></div>
+      <div class="mt-2 flex justify-between text-[10px] font-bold">
+        <span class="text-zinc-500">TOTAL NESTA HORA</span>
+        <span id="modalDefeitoTotal" class="text-red-600 text-[16px]">0</span>
+      </div>
+    </div>
+    <div class="space-y-3">
+      <div>
+        <label class="text-[10px] font-bold text-zinc-500">NOME DO DEFEITO *</label>
+        <input id="m_defNome" placeholder="Ex: Risco, Amassado..." class="w-full border-2 border-zinc-200 rounded-full px-4 py-3 text-[13px] font-bold outline-none focus:border-red-400 mt-1">
+        <div class="flex gap-1 mt-2 flex-wrap" id="sugestoesDefeitos">
+          <button type="button" class="sugestao-def px-2.5 py-1 rounded-full border text-[10px] font-bold">Risco</button>
+          <button type="button" class="sugestao-def px-2.5 py-1 rounded-full border text-[10px] font-bold">Amassado</button>
+          <button type="button" class="sugestao-def px-2.5 py-1 rounded-full border text-[10px] font-bold">Sujeira</button>
+          <button type="button" class="sugestao-def px-2.5 py-1 rounded-full border text-[10px] font-bold">Trinca</button>
+          <button type="button" class="sugestao-def px-2.5 py-1 rounded-full border text-[10px] font-bold">Rebarba</button>
+        </div>
+      </div>
+      <div>
+        <label class="text-[10px] font-bold text-zinc-500">QUANTIDADE</label>
+        <div class="flex gap-2 mt-1">
+          <button id="m_menos" type="button" class="w-12 h-12 rounded-full border-2 font-black text-[18px]">-</button>
+          <input id="m_defQtd" type="number" value="1" min="1" class="flex-1 border-2 border-zinc-900 rounded-full text-center text-[18px] font-black py-2 outline-none">
+          <button id="m_mais" type="button" class="w-12 h-12 rounded-full border-2 font-black text-[18px]">+</button>
+        </div>
+      </div>
+      <button id="m_salvarDefeito" class="w-full bg-red-600 hover:bg-red-700 text-white rounded-full py-3 text-[11px] font-black tracking-widest">+ ADICIONAR NA LISTA</button>
+      <button id="m_aplicarDefeito" class="w-full bg-zinc-900 hover:bg-black text-white rounded-full py-3 text-[11px] font-black tracking-widest">✓ SALVAR E APLICAR</button>
+      <div class="text-[10px] text-zinc-400 text-center">Pode adicionar vários defeitos na mesma hora</div>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL FORA DO ROOT - NUNCA SERÁ DESTRUÍDO -->
 <div id="modalLinhas" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; padding:16px;">
   <div class="bg-white rounded-[20px] max-w-[600px] w-full max-h-[90vh] overflow-auto p-6">
@@ -184,24 +228,28 @@ function render(){
   const linhaAtual = linhas.find(l=>l.id===linhaSel);
   const jornadaAtual = getJornadaLinha(linhaAtual);
   const horasList = Jo(jornadaAtual);
-  const totalProd = Object.values(curr.horas).reduce((a,b)=>a+b.producao,0);
-  const totalAprov = Object.values(curr.horas).reduce((a,b)=>a+(b.aprovada!==undefined? b.aprovada : Math.max(0,b.producao-b.defeito)),0);
-  const totalDef = Object.values(curr.horas).reduce((a,b)=>a+b.defeito,0);
+  const totalProd = Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
+  const totalDefCalc = Object.values(curr.horas).reduce((a,b)=>{
+    if(Array.isArray(b.defeitos) && b.defeitos.length>0){
+      return a + b.defeitos.reduce((s,df)=>s+(parseInt(df.qtd)||0),0);
+    }
+    return a + (parseInt(b.defeito)||0);
+  },0);
+  const totalDef = totalDefCalc;
+  const totalAprov = Object.values(curr.horas).reduce((a,b)=>{
+    const prod = parseInt(b.producao)||0;
+    const def = Array.isArray(b.defeitos) && b.defeitos.length>0 ? b.defeitos.reduce((s,df)=>s+(parseInt(df.qtd)||0),0) : (parseInt(b.defeito)||0);
+    if(b.aprovada!==undefined && b.aprovada!==null && !isNaN(b.aprovada)) return a + (parseInt(b.aprovada)||0);
+    return a + Math.max(0, prod-def);
+  },0);
   const totalParadas = curr.paradas.reduce((a,b)=>a+b.minutos,0);
   const qtdParadas = curr.paradas.length;
-  const totalMeta = Object.values(curr.horas).reduce((a,b)=>a+b.meta,0);
+  const totalMeta = Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
   const saldo = totalProd-totalMeta;
   const efi = totalMeta? (totalProd/totalMeta*100):0;
 
-  // Atualiza seletor de linhas
-  const sel = document.getElementById('selLinha');
-  const currentVal = sel.value || linhaSel;
-  sel.innerHTML = linhas.map(l=>`<option value="${l.id}" ${l.id===currentVal?'selected':''}>${l.codigo}</option>`).join('');
-  if(!linhas.find(l=>l.id===currentVal) && linhas.length>0) linhaSel = linhas[0].id;
-  else linhaSel = currentVal;
-  document.getElementById('selData').value = dataSel;
 
-  // Lista modal
+  // Lista modal linhas
   const listaEl = document.getElementById('listaLinhasEdit');
   listaEl.innerHTML = linhas.map(l=>`
     <div class="border rounded-xl p-3 flex justify-between items-center gap-2">
@@ -216,7 +264,7 @@ function render(){
     </div>
   `).join('') || '<div class="text-[12px] text-zinc-400">Nenhuma linha ainda. Crie a primeira abaixo.</div>';
 
-  // Calcula ranking de defeitos do dia
+  // Ranking defeitos
   const mapaDefeitos = {};
   Object.values(curr.horas).forEach(h=>{
     const lista = Array.isArray(h.defeitos) ? h.defeitos : [];
@@ -247,7 +295,7 @@ function render(){
         <span class="text-[10px] text-zinc-500">${totalDef>0? ((r.qtd/totalDef*100).toFixed(0)+'%'):''}</span>
       </div>
     </div>
-  `).join('') : '<div class="text-[11px] text-zinc-400 text-center py-3 border border-dashed rounded-xl">Nenhum defeito registrado hoje 🎉</div>';
+  `).join('') : '<div class="text-[11px] text-zinc-400 text-center py-3 border border-dashed rounded-xl">Nenhum defeito hoje 🎉</div>';
 
   document.getElementById('root').innerHTML = `
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
@@ -255,14 +303,14 @@ function render(){
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">META DIA</div><div class="text-[20px] font-bold">${totalMeta}</div><div class="text-[11px] ${saldo>=0?'text-emerald-600':'text-red-600'}">saldo ${saldo}</div></div>
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">EFICIÊNCIA</div><div class="text-[20px] font-bold">${efi.toFixed(1)}%</div></div>
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">LÍDER</div><div class="text-[14px] font-bold"><input id="liderInput" value="${curr.liderDia}" class="w-full border-b outline-none"></div></div>
-      <div class="bg-emerald-50 border border-emerald-200 rounded-[20px] p-4"><div class="text-[10px] text-emerald-700 font-bold tracking-widest">APROVADA QUALIDADE</div><div class="text-[20px] font-bold text-emerald-700">${totalAprov}</div><div class="text-[11px] text-emerald-600">${totalProd? (totalAprov/totalProd*100).toFixed(1):0}% aprovação • ${totalDef} defeito</div></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-[20px] p-4"><div class="text-[10px] text-emerald-700 font-bold tracking-widest">APROVADA QUALIDADE</div><div class="text-[20px] font-bold text-emerald-700">${totalAprov}</div><div class="text-[11px] text-emerald-600">${totalProd? (totalAprov/totalProd*100).toFixed(1):0}% aprovação • ${totalDef} defeitos</div></div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-4">
       <div class="lg:col-span-2 bg-white rounded-[20px] border p-4">
         <div class="flex justify-between items-center mb-3">
           <h3 class="font-bold text-[11px] tracking-widest text-zinc-500">🏆 RANKING DEFEITOS DO DIA • ${linhaSel} • ${dataSel}</h3>
-          <span class="text-[10px] bg-red-50 border border-red-200 text-red-700 rounded-full px-2 py-1 font-bold">${totalDef} TOTAL DEFEITOS • ${ranking.length} TIPOS</span>
+          <span class="text-[10px] bg-red-50 border border-red-200 text-red-700 rounded-full px-2 py-1 font-bold">${totalDef} TOTAL • ${ranking.length} TIPOS</span>
         </div>
         <div class="space-y-1.5 max-h-[130px] overflow-auto pr-1">${rankingHtml}</div>
       </div>
@@ -273,17 +321,15 @@ function render(){
             <div class="mt-2 text-[22px] font-black leading-none">${topDefeito.nome}</div>
             <div class="mt-1 flex items-baseline gap-2">
               <span class="text-[32px] font-black text-red-400">${topDefeito.qtd}</span>
-              <span class="text-[12px] text-zinc-400">unidades • ${totalDef>0? ((topDefeito.qtd/totalDef*100).toFixed(1)+'% dos defeitos'):''}</span>
+              <span class="text-[12px] text-zinc-400">un • ${totalDef>0? ((topDefeito.qtd/totalDef*100).toFixed(1)+'%'):''}</span>
             </div>
-            <div class="mt-3 h-2 bg-zinc-800 rounded-full overflow-hidden">
-              <div class="h-full bg-red-500" style="width:${totalDef>0? (topDefeito.qtd/totalDef*100):0}%"></div>
-            </div>
+            <div class="mt-3 h-2 bg-zinc-800 rounded-full overflow-hidden"><div class="h-full bg-red-500" style="width:${totalDef>0? (topDefeito.qtd/totalDef*100):0}%"></div></div>
           ` : `
             <div class="mt-6 text-[16px] font-bold text-emerald-400">Sem defeitos hoje! ✅</div>
-            <div class="text-[11px] text-zinc-500 mt-1">Nenhum defeito lançado para ${linhaSel}</div>
+            <div class="text-[11px] text-zinc-500 mt-1">Nenhum defeito para ${linhaSel}</div>
           `}
         </div>
-        <div class="mt-4 text-[10px] text-zinc-500">Atualiza automaticamente ao lançar</div>
+        <div class="mt-4 text-[10px] text-zinc-500">Atualiza automático</div>
       </div>
     </div>
 
@@ -291,66 +337,56 @@ function render(){
       <h3 class="font-bold text-[11px] text-zinc-500 mb-3">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel}</h3>
       <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-2 mb-3 grid grid-cols-12 gap-2 text-[10px] font-bold tracking-widest text-zinc-500">
         <div class="col-span-1">HORA</div>
-        <div class="col-span-5">PROGRESSO</div>
+        <div class="col-span-3">PROGRESSO</div>
         <div class="col-span-1 text-center">META</div>
-        <div class="col-span-1 text-center">PRODUZIDA</div>
-        <div class="col-span-1 text-center">DEFEITO</div>
-        <div class="col-span-1 text-center">APROVADA</div>
-        <div class="col-span-2 text-center">OBS / QUALIDADE</div>
+        <div class="col-span-1 text-center">PROD</div>
+        <div class="col-span-3 text-center">DEFEITOS (NOME + QTD) - TOTAL</div>
+        <div class="col-span-1 text-center">APROV</div>
+        <div class="col-span-2 text-center">OBS</div>
       </div>
       <div class="space-y-2">
         ${horasList.map(h=>{
-          const d = curr.horas[h.key] || {producao:0,defeito:0,aprovada:0,obs:"",meta:h.meta};
+          const d = curr.horas[h.key] || {producao:0,defeito:0,defeitos:[],aprovada:0,obs:"",meta:h.meta};
           if(h.parcial && d.meta===100 && h.meta!==100){ d.meta = h.meta; }
           const pct = d.meta? Math.min(100, d.producao/d.meta*100):0;
-          const isParcial = h.duracao && h.duracao!==60;
           const saldo = d.producao - d.meta;
-          const aprovada = d.aprovada !== undefined ? d.aprovada : Math.max(0, d.producao - d.defeito);
-          // Compatibilidade: migra dado antigo defeitoNome/defeito para array defeitos
+          const aprovada = d.aprovada !== undefined && d.aprovada!==null ? d.aprovada : Math.max(0, d.producao - (Array.isArray(d.defeitos)? d.defeitos.reduce((a,b)=>a+(parseInt(b.qtd)||0),0) : d.defeito));
           let listaDef = Array.isArray(d.defeitos) ? d.defeitos : [];
           if(listaDef.length===0 && (d.defeitoNome || d.defeito>0)){
             listaDef = [{id: 'mig_'+h.key, nome: d.defeitoNome||'Defeito', qtd: d.defeito||1}];
           }
           const totalDefHora = listaDef.reduce((a,b)=>a+(parseInt(b.qtd)||0),0) || d.defeito || 0;
           const listaVisual = listaDef.map((df,idx)=>`
-            <div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2.5 py-1 text-[11px]">
-              <span class="font-bold text-zinc-800 truncate max-w-[90px]">${df.nome}</span>
+            <div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]">
+              <span class="font-bold text-zinc-800 truncate max-w-[80px]">${df.nome}</span>
               <div class="flex items-center gap-1.5">
-                <span class="bg-red-600 text-white rounded-full px-2 py-0.5 text-[10px] font-bold min-w-[20px] text-center">${df.qtd}</span>
-                <button data-remove-defeito="${h.key}" data-idx="${idx}" class="w-5 h-5 bg-zinc-900 text-white rounded-full text-[12px] leading-none flex items-center justify-center hover:bg-black">×</button>
+                <span class="bg-red-600 text-white rounded-full px-2 py-0.5 text-[10px] font-bold">${df.qtd}</span>
+                <button data-remove-defeito="${h.key}" data-idx="${idx}" class="w-5 h-5 bg-zinc-900 text-white rounded-full text-[11px]">×</button>
               </div>
             </div>`).join('');
-          return `<div class="grid grid-cols-12 gap-2 items-start border border-zinc-100 rounded-xl p-2.5 hover:border-zinc-300 bg-white">
-            <div class="col-span-1 pt-2 text-[12px] mono font-bold leading-tight">${h.key}</div>
-            <div class="col-span-3 relative h-9 bg-zinc-100 rounded-full overflow-hidden mt-1">
+          return `<div class="grid grid-cols-12 gap-1.5 items-center border border-zinc-100 rounded-lg p-1.5 hover:border-zinc-300 bg-white">
+            <div class="col-span-1 text-[10px] mono font-bold leading-tight">${h.key}</div>
+            <div class="col-span-3 relative h-5 bg-zinc-100 rounded-full overflow-hidden">
               <div class="absolute h-full bg-zinc-900 rounded-full transition-all" style="width:${pct}%"></div>
-              <div class="absolute inset-0 flex items-center justify-between px-3 text-[10px] font-bold"><span class="text-white mix-blend-difference">${d.producao}/${d.meta}</span><span class="${saldo>=0?'text-emerald-600':'text-red-600'} bg-white/90 px-1.5 rounded-full">${saldo>0?'+'+saldo:saldo}</span></div>
+              <div class="absolute inset-0 flex items-center justify-between px-2 text-[9px] font-bold"><span class="text-white mix-blend-difference">${d.producao}/${d.meta}</span><span class="${saldo>=0?'text-emerald-600':'text-red-600'} bg-white/90 px-1 rounded-full text-[8px]">${saldo>0?'+'+saldo:saldo}</span></div>
             </div>
-            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="meta" type="number" value="${d.meta}" class="w-full border border-zinc-200 rounded-full px-2 py-2.5 text-[11px] mono text-center font-bold bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none"></div>
-            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-2.5 text-[11px] mono text-center font-bold focus:outline-none"></div>
-            <div class="col-span-3 border-2 border-red-100 bg-red-50/40 rounded-[14px] p-2">
-              <div class="flex justify-between items-center mb-2 bg-white rounded-full px-3 py-1.5 border border-red-200">
-                <span class="text-[10px] font-bold text-zinc-500 tracking-widest">TOTAL DEFEITOS</span>
-                <span class="text-[16px] font-black text-red-600">${totalDefHora}</span>
+            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="meta" type="number" value="${d.meta}" class="w-full border rounded-full px-2 py-1.5 text-[10px] mono text-center font-bold bg-zinc-50 outline-none"></div>
+            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-1.5 text-[10px] mono text-center font-bold outline-none"></div>
+            <div class="col-span-3 border border-red-100 bg-red-50/30 rounded-xl p-1.5 flex flex-col gap-1">
+              <div class="flex justify-between items-center bg-white rounded-full px-2 py-1 border border-red-200">
+                <span class="text-[8px] font-bold text-zinc-500">DEFEITOS: ${totalDefHora}</span>
+                <span class="text-[9px] text-zinc-400">${listaDef.length} tipos</span>
               </div>
-              <div class="space-y-1 max-h-[90px] overflow-auto mb-2 pr-1">${listaVisual || '<div class="text-[11px] text-zinc-400 text-center py-2 border border-dashed rounded-full">Nenhum defeito lançado</div>'}</div>
-              <div class="bg-white rounded-xl p-1.5 border flex gap-1">
-                <input id="defNome_${h.key}" placeholder="Nome defeito" class="flex-1 border border-zinc-200 rounded-full px-3 py-1.5 text-[11px] outline-none focus:border-red-400 placeholder:text-[10px]">
-                <input id="defQtd_${h.key}" type="number" placeholder="Qtd" value="1" min="1" class="w-[50px] border border-zinc-200 rounded-full px-1 py-1.5 text-[11px] text-center font-bold outline-none focus:border-red-400">
-                <button data-add-defeito="${h.key}" class="bg-red-600 text-white rounded-full px-4 py-1.5 text-[10px] font-bold tracking-widest hover:bg-red-700 whitespace-nowrap">+ ADD</button>
+              <div class="flex flex-wrap gap-1 max-h-[42px] overflow-auto">${listaVisual || '<span class="text-[9px] text-zinc-400">-</span>'}</div>
+              <div class="flex gap-1">
+                <button data-open-defeito="${h.key}" class="flex-1 bg-white border border-red-300 hover:bg-red-50 text-red-700 rounded-full py-1 text-[9px] font-bold">+ ADD</button>
+                <button data-save-hora="${h.key}" class="flex-1 bg-zinc-900 hover:bg-black text-white rounded-full py-1 text-[9px] font-bold">✓ SALVAR</button>
               </div>
-              <div class="text-[9px] text-zinc-500 mt-1 text-center">Ex: Risco + 2, Sujeira + 1</div>
             </div>
-            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="aprovada" type="number" value="${aprovada}" class="w-full border border-emerald-200 bg-emerald-50 rounded-full px-2 py-2.5 text-[11px] mono text-center font-bold text-emerald-700 focus:outline-none focus:border-emerald-400"></div>
-            <div class="col-span-2 pt-1"><input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="Obs qualidade..." class="w-full border border-zinc-200 rounded-full px-3 py-2.5 text-[11px] focus:outline-none focus:border-zinc-900"></div>
+            <div class="col-span-1 pt-1"><input data-hora="${h.key}" data-field="aprovada" type="number" value="${aprovada}" class="w-full border border-emerald-200 bg-emerald-50 rounded-full px-2 py-1.5 text-[10px] mono text-center font-bold text-emerald-700 outline-none"></div>
+            <div class="col-span-2 pt-1"><input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="Obs..." class="w-full border rounded-full px-2 py-1.5 text-[10px] outline-none"></div>
           </div>`
         }).join('')}
-      </div>
-      <div class="mt-3 flex gap-2 text-[10px] text-zinc-500">
-        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-zinc-900 rounded-full"></span>META HORA</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-zinc-900 rounded-full border-2 border-zinc-900"></span>PRODUZIDA</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-red-50 border border-red-200 rounded-full"></span>DEFEITO</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-emerald-50 border border-emerald-200 rounded-full"></span>APROVADA QUALIDADE</span>
       </div>
     </div>
   `;
@@ -360,18 +396,15 @@ function render(){
       const hora = e.target.dataset.hora;
       const field = e.target.dataset.field;
       let novoHoras = {...curr.horas};
-      let val = (field==='obs' || field==='defeitoNome') ? e.target.value : parseInt(e.target.value)||0;
+      let val = field==='obs' ? e.target.value : parseInt(e.target.value)||0;
       let updated = {...novoHoras[hora], [field]: val};
-      // Calcula aprovada automaticamente = produzida - defeito
-      if(field==='producao' || field==='defeito'){
-        updated.aprovada = Math.max(0, (field==='producao'? val : updated.producao) - (field==='defeito'? val : updated.defeito));
-        // Atualiza input aprovada na tela se existir
-        const aprovInput = document.querySelector(`input[data-hora="${hora}"][data-field="aprovada"]`);
-        if(aprovInput) aprovInput.value = updated.aprovada;
+      if(field==='producao'){
+        const lista = Array.isArray(updated.defeitos) ? updated.defeitos : [];
+        const totalDef = lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0) || updated.defeito || 0;
+        updated.aprovada = Math.max(0, val - totalDef);
       }
       novoHoras[hora] = updated;
-      let novo = {...curr, horas: novoHoras};
-      saveProducao(linhaSel, dataSel, novo);
+      saveProducao(linhaSel, dataSel, {...curr, horas: novoHoras});
     });
   });
   document.getElementById('liderInput')?.addEventListener('change', e=>{
@@ -380,7 +413,9 @@ function render(){
   });
 }
 
+
 // LISTENERS FIREBASE
+
 onValue(ref(db, 'jornada'), snap=>{
   if(snap.val()){ jornada=snap.val(); } else { set(ref(db,'jornada'), Ks()); }
   render();
@@ -510,8 +545,8 @@ document.getElementById('btnCSV').addEventListener('click', ()=>{
   let csv="Linha,Data,Hora,Meta,Producao,DefeitoTotal,DefeitosDetalhe,Saldo,Obs\n";
   Object.entries(curr.horas).forEach(([hora,d])=>{ 
     const lista = Array.isArray(d.defeitos) && d.defeitos.length>0 ? d.defeitos.map(x=>`${x.nome}:${x.qtd}`).join(" | ") : (d.defeitoNome||"");
-    const nome = lista.replace(/,/g,";").replace(/\n/g," ");
-    const obs = (d.obs||"").replace(/,/g,";").replace(/\n/g," ");
+    const nome = lista.replace(/,/g,";");
+    const obs = (d.obs||"").replace(/,/g,";");
     const totalDef = Array.isArray(d.defeitos) ? d.defeitos.reduce((a,b)=>a+(parseInt(b.qtd)||0),0) : d.defeito;
     csv+=`${linhaSel},${dataSel},${hora},${d.meta},${d.producao},${totalDef},"${nome}",${d.producao-d.meta},"${obs}"\n`; 
   });
@@ -582,6 +617,176 @@ document.addEventListener('click', (e)=>{
     ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(i=>{ document.getElementById(i).value=''; });
     document.getElementById('formTitulo').textContent='NOVA LINHA';
   }
+});
+
+
+
+// ===== MODAL DEFEITO FLUTUANTE =====
+let horaDefeitoAtual = null;
+function abrirModalDefeito(horaKey){
+  const curr = T(linhaSel, dataSel);
+  const d = curr.horas[horaKey];
+  if(!d) return;
+  horaDefeitoAtual = horaKey;
+  document.getElementById('modalDefeitoHora').textContent = horaKey;
+  document.getElementById('m_defNome').value = '';
+  document.getElementById('m_defQtd').value = '1';
+  atualizarListaModalDefeito();
+  document.getElementById('modalDefeito').style.display='flex';
+  setTimeout(()=>document.getElementById('m_defNome').focus(),100);
+}
+function atualizarListaModalDefeito(){
+  if(!horaDefeitoAtual) return;
+  const curr = T(linhaSel, dataSel);
+  const d = curr.horas[horaDefeitoAtual] || {defeitos:[]};
+  let lista = Array.isArray(d.defeitos) ? d.defeitos : [];
+  if(lista.length===0 && (d.defeitoNome || d.defeito>0)){
+    lista = [{id:'mig', nome:d.defeitoNome||'Defeito', qtd:d.defeito||1}];
+  }
+  const total = lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+  document.getElementById('modalDefeitoTotal').textContent = total;
+  const container = document.getElementById('modalDefeitoLista');
+  if(lista.length===0){
+    container.innerHTML = '<div class="text-[11px] text-zinc-400 text-center py-2">Nenhum defeito nesta hora</div>';
+  } else {
+    container.innerHTML = lista.map((df,idx)=>`
+      <div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-3 py-1.5 text-[11px]">
+        <span class="font-bold">${df.nome}</span>
+        <div class="flex items-center gap-2">
+          <span class="bg-red-600 text-white rounded-full px-2 py-0.5 text-[10px] font-bold">${df.qtd}</span>
+          <button data-modal-remove="${idx}" class="w-6 h-6 bg-zinc-900 text-white rounded-full text-[12px]">×</button>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+function salvarDefeitoModal(){
+  if(!horaDefeitoAtual) return;
+  const nome = document.getElementById('m_defNome').value.trim();
+  const qtd = parseInt(document.getElementById('m_defQtd').value)||1;
+  if(!nome){ 
+    document.getElementById('m_defNome').classList.add('border-red-500');
+    document.getElementById('m_defNome').focus();
+    return; 
+  }
+  document.getElementById('m_defNome').classList.remove('border-red-500');
+  const curr = T(linhaSel, dataSel);
+  let novoHoras = {...curr.horas};
+  let atual = {...(novoHoras[horaDefeitoAtual] || {producao:0, defeito:0, defeitos:[], obs:'', meta:100})};
+  let lista = Array.isArray(atual.defeitos) ? [...atual.defeitos] : [];
+  const idxExist = lista.findIndex(d=>d.nome.toLowerCase()===nome.toLowerCase());
+  if(idxExist>=0){
+    lista[idxExist] = {...lista[idxExist], qtd: (parseInt(lista[idxExist].qtd)||0)+qtd};
+  } else {
+    lista.push({id: Date.now().toString(36), nome, qtd});
+  }
+  const total = lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+  atual.defeitos = lista;
+  atual.defeito = total;
+  atual.defeitoNome = lista.map(d=>`${d.nome}:${d.qtd}`).join(', ');
+  atual.aprovada = Math.max(0, (atual.producao||0) - total);
+  novoHoras[horaDefeitoAtual] = atual;
+  saveProducao(linhaSel, dataSel, {...curr, horas: novoHoras});
+  document.getElementById('m_defNome').value = '';
+  document.getElementById('m_defQtd').value = '1';
+  atualizarListaModalDefeito();
+  document.getElementById('m_defNome').focus();
+}
+
+document.addEventListener('click', (e)=>{
+  const saveHoraBtn = e.target.closest('[data-save-hora]');
+  if(saveHoraBtn){
+    const hora = saveHoraBtn.dataset.saveHora;
+    // força save da linha (já está salvo automaticamente, só feedback)
+    saveHoraBtn.textContent = '✓ SALVO!';
+    saveHoraBtn.classList.add('bg-emerald-600');
+    setTimeout(()=>{
+      saveHoraBtn.textContent = '✓ SALVAR';
+      saveHoraBtn.classList.remove('bg-emerald-600');
+    },1200);
+    return;
+  }
+  const openBtn = e.target.closest('[data-open-defeito]');
+  if(openBtn){
+    abrirModalDefeito(openBtn.dataset.openDefeito);
+    return;
+  }
+  const remBtn = e.target.closest('[data-remove-defeito]');
+  if(remBtn){
+    const hora = remBtn.dataset.removeDefeito;
+    const idx = parseInt(remBtn.dataset.idx);
+    const curr = T(linhaSel, dataSel);
+    let novoHoras = {...curr.horas};
+    let atual = {...novoHoras[hora]};
+    let lista = [...(atual.defeitos||[])];
+    lista.splice(idx,1);
+    const total = lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+    atual.defeitos = lista;
+    atual.defeito = total;
+    atual.defeitoNome = lista.map(d=>`${d.nome}:${d.qtd}`).join(', ');
+    atual.aprovada = Math.max(0, (atual.producao||0) - total);
+    novoHoras[hora]=atual;
+    saveProducao(linhaSel, dataSel, {...curr, horas: novoHoras});
+    return;
+  }
+  const modalRem = e.target.closest('[data-modal-remove]');
+  if(modalRem){
+    const idx = parseInt(modalRem.dataset.modalRemove);
+    if(!horaDefeitoAtual) return;
+    const curr = T(linhaSel, dataSel);
+    let novoHoras = {...curr.horas};
+    let atual = {...novoHoras[horaDefeitoAtual]};
+    let lista = [...(atual.defeitos||[])];
+    lista.splice(idx,1);
+    const total = lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+    atual.defeitos = lista;
+    atual.defeito = total;
+    atual.defeitoNome = lista.map(d=>`${d.nome}:${d.qtd}`).join(', ');
+    atual.aprovada = Math.max(0, (atual.producao||0) - total);
+    novoHoras[horaDefeitoAtual]=atual;
+    saveProducao(linhaSel, dataSel, {...curr, horas: novoHoras});
+    atualizarListaModalDefeito();
+    return;
+  }
+  if(e.target.classList.contains('sugestao-def')){
+    document.getElementById('m_defNome').value = e.target.textContent.trim();
+    document.getElementById('m_defNome').focus();
+  }
+});
+
+document.getElementById('m_salvarDefeito')?.addEventListener('click', salvarDefeitoModal);
+document.getElementById('m_aplicarDefeito')?.addEventListener('click', ()=>{
+  const nome = document.getElementById('m_defNome').value.trim();
+  if(nome){
+    salvarDefeitoModal();
+    setTimeout(()=>{
+      document.getElementById('modalDefeito').style.display='none';
+      horaDefeitoAtual=null;
+    },300);
+  } else {
+    document.getElementById('modalDefeito').style.display='none';
+    horaDefeitoAtual=null;
+  }
+});
+
+document.getElementById('m_mais')?.addEventListener('click', ()=>{
+  const inp = document.getElementById('m_defQtd');
+  inp.value = (parseInt(inp.value)||0)+1;
+});
+document.getElementById('m_menos')?.addEventListener('click', ()=>{
+  const inp = document.getElementById('m_defQtd');
+  const v = (parseInt(inp.value)||1)-1;
+  inp.value = v<1?1:v;
+});
+document.getElementById('m_defNome')?.addEventListener('keydown', (e)=>{
+  if(e.key==='Enter'){ e.preventDefault(); salvarDefeitoModal(); }
+});
+document.getElementById('fecharModalDefeito')?.addEventListener('click', ()=>{
+  document.getElementById('modalDefeito').style.display='none';
+  horaDefeitoAtual=null;
+});
+document.getElementById('modalDefeito')?.addEventListener('click', (e)=>{
+  if(e.target.id==='modalDefeito') { e.currentTarget.style.display='none'; horaDefeitoAtual=null; }
 });
 
 
