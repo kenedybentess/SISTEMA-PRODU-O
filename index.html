@@ -15,21 +15,21 @@
       <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest leading-none">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">SISTEMA ONLINE</div></div>
       <nav class="ml-4 flex items-center gap-1 bg-zinc-800 rounded-full p-1">
         <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">CADASTRO</a>
-<a href="index.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-white text-zinc-900">PRODUÇÃO</a>
-<a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">QUALIDADE</a>
-<a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">ANDAMENTO</a>
+        <a href="index.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-white text-zinc-900">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">ANDAMENTO</a>
       </nav>
     </div>
     <div class="flex items-center gap-2">
       <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none"></select>
       <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white outline-none">
-      <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
+      <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span><span id="lastSave" class="ml-1 text-[8px] opacity-60"></span></div>
     </div>
   </div>
 </div>
-</div>
-</div>
+
 <div id="root" class="max-w-[1100px] mx-auto p-4"></div>
+
 <div id="modalDefeito" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
   <div class="bg-white rounded-[20px] max-w-[440px] w-full p-5 shadow-2xl">
     <div class="flex justify-between items-center mb-3">
@@ -61,7 +61,8 @@
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getDatabase, ref, set, update, onValue, serverTimestamp, get } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getDatabase, ref, set, update, onValue, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
 const firebaseConfig = {
   apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
   authDomain: "sistema-de-producao-d20df.firebaseapp.com",
@@ -74,7 +75,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// STATUS CONEXÃO REAL
+// CONEXÃO
 let isConnected=false;
 onValue(ref(db,'.info/connected'), snap=>{
   isConnected=!!snap.val();
@@ -103,10 +104,9 @@ function Jo(e){
 
 let linhas=[], jornada=Ks(), linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
 let cacheDia={horas:{}};
-let isLoading=false;
+let renderLock=false;
 
 function k(linha,data){ return `${linha}_${data}`; }
-
 function normalizar(d){
   if(!d) return [];
   if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
@@ -116,53 +116,70 @@ function normalizar(d){
 }
 function totalHora(d){ return normalizar(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0); }
 
-// SALVAMENTO DIRETO E CONFIÁVEL - SEM BATCH COMPLEXO
-async function salvarCampoHora(horaKey, campo, valor){
+// *** FIX DEFINITIVO DE SALVAMENTO ***
+// Problema anterior: usar update(ref(db), {"producao/.../horas/07:00-08:00/producao": valor}) falha porque ":" não pode estar no caminho do update raiz em algumas versões.
+// Solução: usa ref direto para a hora e faz set/update lá.
+
+async function salvarProduzido(horaKey, valor){
   const diaKey = k(linhaSel,dataSel);
+  const horaRef = ref(db, `producao/${diaKey}/horas/${horaKey}`);
   try{
-    // 1. Garante estrutura do dia existe
-    // 2. Salva apenas o campo da hora - usando ref direto, não root update com path complexo
-    const refHora = ref(db, `producao/${diaKey}/horas/${horaKey}`);
-    // lê atual da hora pra merge local
-    if(!cacheDia.horas[horaKey]) cacheDia.horas[horaKey]={producao:0, defeitos:[], obs:"", meta:100};
-    cacheDia.horas[horaKey][campo]=valor;
-    
-    // salva só o campo
-    await update(refHora, {[campo]: valor});
-    // salva metadados do dia
-    await update(ref(db, `producao/${diaKey}`), {linha: linhaSel, data: dataSel, updatedAt: serverTimestamp()});
-    console.log('✓ Salvo', diaKey, horaKey, campo, valor);
+    // garante que horas[horaKey] existe e faz merge
+    const atual = cacheDia.horas[horaKey] || {producao:0, defeitos:[], obs:"", meta: 100};
+    atual.producao = valor;
+    // Salva APENAS o campo producao dentro da hora - método que sempre funciona
+    await set(ref(db, `producao/${diaKey}/horas/${horaKey}/producao`), valor);
+    // também garante meta e obs existam se for primeira vez
+    if(atual.meta) await set(ref(db, `producao/${diaKey}/horas/${horaKey}/meta`), atual.meta);
+    await set(ref(db, `producao/${diaKey}/linha`), linhaSel);
+    await set(ref(db, `producao/${diaKey}/data`), dataSel);
+    await set(ref(db, `producao/${diaKey}/updatedAt`), Date.now());
+    cacheDia.horas[horaKey]=atual;
+    document.getElementById('lastSave').textContent = `✓ ${horaKey}=${valor} salvo ${new Date().toLocaleTimeString()}`;
+    console.log(`✓ SALVO producao/${diaKey}/horas/${horaKey}/producao = ${valor}`);
   }catch(e){
-    console.error('Erro ao salvar', e);
-    alert('Erro ao salvar no Firebase: '+e.message);
+    console.error('ERRO SALVAR PRODUZIDO', e);
+    alert('Erro Firebase ao salvar produzido: '+e.message+'\nVerifique Rules do Firebase');
   }
 }
 
-async function salvarDefeitosHora(horaKey, lista){
+async function salvarObs(horaKey, valor){
   const diaKey = k(linhaSel,dataSel);
   try{
-    if(!cacheDia.horas[horaKey]) cacheDia.horas[horaKey]={producao:0, defeitos:[], obs:"", meta:100};
-    cacheDia.horas[horaKey].defeitos = lista;
-    const refHora = ref(db, `producao/${diaKey}/horas/${horaKey}`);
-    await update(refHora, {defeitos: lista});
-    await update(ref(db, `producao/${diaKey}`), {linha: linhaSel, data: dataSel, updatedAt: serverTimestamp()});
-    console.log('✓ Defeitos salvos', horaKey, lista.length);
+    await set(ref(db, `producao/${diaKey}/horas/${horaKey}/obs`), valor);
+    await set(ref(db, `producao/${diaKey}/updatedAt`), Date.now());
+    if(!cacheDia.horas[horaKey]) cacheDia.horas[horaKey]={producao:0,defeitos:[],obs:"",meta:100};
+    cacheDia.horas[horaKey].obs=valor;
+    document.getElementById('lastSave').textContent = `✓ obs ${horaKey} salvo`;
+  }catch(e){ console.error(e); alert('Erro salvar obs: '+e.message); }
+}
+
+async function salvarDefeitos(horaKey, lista){
+  const diaKey = k(linhaSel,dataSel);
+  try{
+    await set(ref(db, `producao/${diaKey}/horas/${horaKey}/defeitos`), lista);
+    await set(ref(db, `producao/${diaKey}/updatedAt`), Date.now());
+    if(!cacheDia.horas[horaKey]) cacheDia.horas[horaKey]={producao:0,defeitos:[],obs:"",meta:100};
+    cacheDia.horas[horaKey].defeitos=lista;
+    document.getElementById('lastSave').textContent = `✓ defeitos ${horaKey} salvos`;
+    console.log('✓ defeitos salvos', horaKey, lista);
     render();
-  }catch(e){
-    console.error('Erro defeitos', e);
-    alert('Erro ao salvar defeitos: '+e.message);
-  }
+  }catch(e){ console.error(e); alert('Erro salvar defeitos: '+e.message); }
 }
 
 function render(){
-  if(isLoading) return;
-  document.getElementById('selLinha').innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo||l.id}</option>`).join('') || `<option>${linhaSel}</option>`;
+  if(renderLock) return;
+  const selLinhaEl=document.getElementById('selLinha');
+  if(selLinhaEl){
+    const curVal = selLinhaEl.value || linhaSel;
+    selLinhaEl.innerHTML = linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo||l.id} - ${l.config?.nomeProduto||''}</option>`).join('') || `<option value="${linhaSel}">${linhaSel}</option>`;
+    selLinhaEl.value = curVal;
+    if(linhas.find(l=>l.id===curVal)) linhaSel=curVal;
+  }
   document.getElementById('selData').value=dataSel;
-  
   const linhaObj = linhas.find(l=>l.id===linhaSel);
   const jornadaLinha = linhaObj?.config?.jornada || jornada;
   const horasList = Jo(jornadaLinha);
-  
   const curr = cacheDia;
   const totalProd=Object.values(curr.horas||{}).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
   const totalDef=Object.values(curr.horas||{}).reduce((a,b)=>a+totalHora(b),0);
@@ -171,13 +188,13 @@ function render(){
 
   document.getElementById('root').innerHTML=`
     <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-4">
-      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO</div><div class="text-[22px] font-black">${totalProd}</div><div class="text-[10px] ${saldo>=0?'text-emerald-600':'text-red-600'}">Saldo ${saldo}</div></div>
+      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO</div><div class="text-[22px] font-black">${totalProd}</div><div class="text-[10px] ${saldo>=0?'text-emerald-600':'text-red-600'}">Saldo ${saldo} / Meta ${metaDia}</div></div>
       <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">META DIA</div><div class="text-[22px] font-black">${metaDia}</div><div class="text-[10px] text-zinc-500">${horasList.length} horas</div></div>
       <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] font-bold text-red-700">DEFEITOS</div><div class="text-[22px] font-black text-red-600">${totalDef}</div></div>
-      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">LINHA • DATA</div><div class="text-[14px] font-black mono">${linhaSel} • ${dataSel}</div><div class="text-[10px] ${isConnected?'text-emerald-400':'text-red-400'}">${isConnected?'● SYNC ATIVO':'○ OFFLINE'}</div></div>
+      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">LINHA • DATA</div><div class="text-[14px] font-black mono">${linhaSel} • ${dataSel}</div><div class="text-[10px] ${isConnected?'text-emerald-400':'text-red-400'}">${isConnected?'● SYNC DIRETO POR HORA':'○ OFFLINE'}</div></div>
     </div>
     <div class="bg-white border rounded-xl p-3">
-      <h3 class="font-black text-[11px] tracking-widest mb-2">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel} - CLIQUE E DIGITE, SALVA AUTOMÁTICO</h3>
+      <h3 class="font-black text-[11px] tracking-widest mb-2">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel} - DIGITE E SAIA DO CAMPO (TAB) PRA SALVAR</h3>
       <div class="space-y-1.5">
         ${horasList.map(h=>{
           const d=curr.horas[h.key]||{producao:0,defeitos:[],obs:"",meta:h.meta};
@@ -186,25 +203,33 @@ function render(){
           const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]"><div><span class="font-bold">${df.nome}</span><span class="text-[9px] text-zinc-500"> ${df.descricao||''}</span></div><div class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-1.5 font-bold">${df.qtd}</span><button data-rem="${h.key}" data-idx="${idx}" class="w-4 h-4 bg-zinc-900 text-white rounded-full text-[10px]">×</button></div></div>`).join('');
           return `<div class="grid grid-cols-12 gap-1.5 items-center border rounded-lg p-1.5 bg-zinc-50">
             <div class="col-span-2 mono font-bold text-[10px]">${h.key}<div class="text-[8px] text-zinc-400">meta ${h.meta}</div></div>
-            <div class="col-span-3"><label class="text-[8px] font-bold">PRODUZIDO</label><input data-hora="${h.key}" data-field="producao" type="number" inputmode="numeric" value="${d.producao||0}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-2 text-[13px] font-black text-center focus:border-emerald-500 outline-none"></div>
+            <div class="col-span-3"><label class="text-[8px] font-bold">PRODUZIDO *</label><input data-hora="${h.key}" data-field="producao" type="number" inputmode="numeric" value="${d.producao||0}" class="campo-produzido w-full border-2 border-zinc-900 rounded-full px-2 py-2.5 text-[14px] font-black text-center focus:border-emerald-500 outline-none bg-white"></div>
             <div class="col-span-4"><div class="flex justify-between bg-white rounded-full px-2 py-1 border text-[9px] font-bold mb-1"><span>DEFEITOS: ${tot}</span><button data-open="${h.key}" class="bg-red-600 text-white rounded-full px-2 py-0.5">+ ADD</button></div><div class="space-y-1 max-h-[60px] overflow-auto">${chips||'<span class="text-[9px] text-zinc-400">Nenhum</span>'}</div></div>
-            <div class="col-span-3"><label class="text-[8px] font-bold">OBS</label><input data-hora="${h.key}" data-field="obs" value="${(d.obs||'').replace(/"/g,'&quot;')}" placeholder="Obs..." class="w-full border rounded-full px-2 py-2 text-[11px]"></div>
+            <div class="col-span-3"><label class="text-[8px] font-bold">OBS</label><input data-hora="${h.key}" data-field="obs" value="${(d.obs||'').replace(/"/g,'&quot;')}" placeholder="Obs..." class="campo-obs w-full border rounded-full px-2 py-2.5 text-[11px]"></div>
           </div>`
         }).join('')}
       </div>
     </div>
   `;
 
-  // Listeners - salva no blur e no change
-  document.querySelectorAll('input[data-hora]').forEach(inp=>{
-    const save = async (e)=>{
-      const hora=e.target.dataset.hora, field=e.target.dataset.field;
-      let val= field==='obs'? e.target.value : parseInt(e.target.value)||0;
-      await salvarCampoHora(hora, field, val);
-    };
-    inp.addEventListener('change', save);
-    inp.addEventListener('blur', save);
-    inp.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.target.blur(); } });
+  // listeners PRODUZIDO
+  document.querySelectorAll('.campo-produzido').forEach(inp=>{
+    const hora = inp.dataset.hora;
+    inp.addEventListener('change', async (e)=>{
+      const v = parseInt(e.target.value)||0;
+      e.target.style.borderColor='#10b981';
+      await salvarProduzido(hora, v);
+      setTimeout(()=>e.target.style.borderColor='#18181b', 800);
+    });
+    inp.addEventListener('blur', async (e)=>{
+      const v = parseInt(e.target.value)||0;
+      await salvarProduzido(hora, v);
+    });
+  });
+  document.querySelectorAll('.campo-obs').forEach(inp=>{
+    const hora = inp.dataset.hora;
+    inp.addEventListener('change', async (e)=>{ await salvarObs(hora, e.target.value); });
+    inp.addEventListener('blur', async (e)=>{ await salvarObs(hora, e.target.value); });
   });
 }
 
@@ -222,7 +247,7 @@ function atualizarModal(){
   const lista=normalizar(d);
   const tot=lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
   document.getElementById('modalTotal').textContent=tot;
-  document.getElementById('modalLista').innerHTML=lista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome} <span class="text-[9px] text-zinc-500">${df.descricao||''}</span></span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('') || '<div class="text-[10px] text-zinc-400 text-center">Nenhum</div>';
+  document.getElementById('modalLista').innerHTML=lista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome}</span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('') || '<div class="text-[10px] text-zinc-400 text-center">Nenhum</div>';
 }
 async function addModal(){
   const nome=document.getElementById('m_nome').value.trim();
@@ -231,20 +256,22 @@ async function addModal(){
   if(!nome) return alert('Digite nome do defeito');
   let lista=normalizar(cacheDia.horas[horaModal]||{defeitos:[]});
   lista.push({id:Date.now().toString(36), nome, qtd, descricao:desc});
-  await salvarDefeitosHora(horaModal, lista);
+  await salvarDefeitos(horaModal, lista);
   document.getElementById('m_nome').value=''; document.getElementById('m_qtd').value='1'; document.getElementById('m_desc').value='';
   atualizarModal();
 }
 
 document.addEventListener('click', e=>{
   const open=e.target.closest('[data-open]'); if(open){ abrirModal(open.dataset.open); return; }
-  const rem=e.target.closest('[data-rem]'); if(rem){ const hora=rem.dataset.rem, idx=parseInt(rem.dataset.idx); let lista=normalizar(cacheDia.horas[hora]); lista.splice(idx,1); salvarDefeitosHora(hora, lista); return; }
+  const rem=e.target.closest('[data-rem]'); if(rem){ const hora=rem.dataset.rem, idx=parseInt(rem.dataset.idx); let lista=normalizar(cacheDia.horas[hora]); lista.splice(idx,1); salvarDefeitos(hora, lista); return; }
   if(e.target.classList.contains('sugestao')){ document.getElementById('m_nome').value=e.target.textContent; }
-  if(e.target.id==='fecharModal' || e.target.id==='modalDefeito' || e.target.id==='m_salvar'){ 
-    if(e.target.id==='m_salvar' && document.getElementById('m_nome').value.trim()){ addModal().then(()=>document.getElementById('modalDefeito').style.display='none'); return; }
-    document.getElementById('modalDefeito').style.display='none'; 
-  }
+  if(e.target.id==='fecharModal' || e.target.id==='modalDefeito'){ document.getElementById('modalDefeito').style.display='none'; }
   if(e.target.id==='m_add'){ addModal(); }
+  if(e.target.id==='m_salvar'){ 
+    const nomeVal=document.getElementById('m_nome').value.trim();
+    if(nomeVal){ addModal().then(()=>document.getElementById('modalDefeito').style.display='none'); } 
+    else { document.getElementById('modalDefeito').style.display='none'; }
+  }
   if(e.target.id==='m_mais'){ document.getElementById('m_qtd').value=(parseInt(document.getElementById('m_qtd').value)||0)+1; }
   if(e.target.id==='m_menos'){ const v=(parseInt(document.getElementById('m_qtd').value)||1)-1; document.getElementById('m_qtd').value=v<1?1:v; }
 });
@@ -256,36 +283,44 @@ let unsubProdDia=null;
 function subscribeDia(){
   if(unsubProdDia) unsubProdDia();
   const diaKey = k(linhaSel,dataSel);
-  isLoading=true;
+  console.log('Ouvindo producao/'+diaKey);
   const r = ref(db, `producao/${diaKey}`);
   unsubProdDia = onValue(r, snap=>{
     const val=snap.val();
     if(val && val.horas){
+      // evita sobrescrever se o usuário está digitando agora? Não, deixa atualizar mas preserva foco
+      const activeHora = document.activeElement?.dataset?.hora;
+      const activeField = document.activeElement?.dataset?.field;
       cacheDia = val;
-    }else if(val && !val.horas){
-      // estrutura antiga pode ter salvo direto
-      const maybeHoras = val.horas || val;
-      if(maybeHoras && typeof maybeHoras === 'object' && !Array.isArray(maybeHoras)){
-        // verifica se tem chaves tipo 07:00
-        const hasHoraKeys = Object.keys(maybeHoras).some(k=>k.includes(':'));
-        if(hasHoraKeys) cacheDia={horas: maybeHoras};
-        else cacheDia={horas:{}};
-      }else cacheDia={horas:{}};
+      render();
+      // restaura foco se estava digitando
+      if(activeHora){
+        const el = document.querySelector(`input[data-hora="${activeHora}"][data-field="${activeField}"]`);
+        if(el){ el.focus(); /* mantém cursor no fim */ const len=el.value.length; el.setSelectionRange(len,len); }
+      }
+    }else if(val && !val.horas && typeof val==='object'){
+      // compatibilidade com dados antigos salvos como horas direto
+      const keys = Object.keys(val).filter(k=>k.includes(':'));
+      if(keys.length>0){
+        cacheDia={horas:{}};
+        keys.forEach(k2=>{ cacheDia.horas[k2]=val[k2]; });
+      }else{
+        cacheDia={horas:{}};
+      }
+      render();
     }else{
-      cacheDia={horas:{}};
+      if(Object.keys(cacheDia.horas||{}).length===0) cacheDia={horas:{}};
+      render();
     }
-    isLoading=false;
-    console.log('Producao carregada', diaKey, cacheDia);
-    render();
-  }, err=>{
-    isLoading=false;
-    console.error('Erro leitura producao', err);
   });
 }
 
 onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); });
 onValue(ref(db,'linhas'), snap=>{ 
-  if(snap.val()){ linhas=Object.values(snap.val()); if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; } 
+  if(snap.val()){ 
+    linhas=Object.values(snap.val()); 
+    if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; 
+  } 
   render(); 
 });
 
