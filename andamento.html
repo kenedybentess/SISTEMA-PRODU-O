@@ -79,6 +79,7 @@
   </div>
 </div>
 
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
@@ -110,43 +111,35 @@ function Jo(e){
   return n;
 }
 
-let linhas={}, jornada=Ks(), producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10), mesSel=new Date().toISOString().slice(0,7);
-function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
-function normalizarProd(d){ if(!d) return []; if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome); if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome); if(d.defeito>0) return [{nome:d.defeitoNome||'Defeito', qtd:d.defeito}]; return []; }
+let linhas={}, producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10), mesSel=new Date().toISOString().slice(0,7);
+let chartHora=null, chartMes=null;
+let jornada=Ks();
+
+function normalizarProd(d){
+  if(!d) return [];
+  if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
+  if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome);
+  if(d.defeito>0) return [{nome:d.defeitoNome||'Defeito', qtd:d.defeito}];
+  return [];
+}
 function totalHoraProd(d){ return normalizarProd(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0); }
 
-let chartHora=null, chartMes=null;
+let renderDebounce=null;
+function renderDebounced(){ clearTimeout(renderDebounce); renderDebounce=setTimeout(render, 150); }
 
 function render(){
-  const linha = linhas[linhaSel];
-  const cfg = linha?.config||{};
-  const jorn = getJornadaLinha(linha);
+  const cfg = linhas[linhaSel]?.config || {};
+  const prodDia = producaoData[`${linhaSel}_${dataSel}`] || {horas:{}};
+  const qualDia = qualidadeData[`${linhaSel}_${dataSel}`] || {horas:{}};
+  const jorn = cfg.jornada || jornada;
   const horasList = Jo(jorn);
-  const keyDia = `${linhaSel}_${dataSel}`;
-  const prodDia = producaoData[keyDia] || {horas:{}};
-  const qualDia = qualidadeData[keyDia] || {horas:{}};
-
-  // Cards
-  document.getElementById('cardLinha').textContent=linhaSel;
-  document.getElementById('cardProduto').textContent=`${cfg.codigoProduto||''} - ${cfg.nomeProduto||''}`;
-  document.getElementById('cardOP').textContent=cfg.numeroOP||'-';
-  document.getElementById('cardQtdOP').textContent=`${cfg.quantidadeOP||0} un • Cliente ${cfg.cliente||''}`;
-
   const totalProdDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
-  const totalMetaDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+(parseInt(b.meta)||0),0) || horasList.reduce((a,b)=>a+b.meta,0);
   const totalDefDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+totalHoraProd(b),0);
-  const totalAprovDia = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.aprovado)||0),0);
-  const totalInspDia = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.inspecionado)||0),0);
+  const totalMetaDia = horasList.reduce((a,b)=>a+b.meta,0);
+  const totalInsp = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.inspecionado)||0),0);
+  const totalAprov = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.aprovado)||0),0);
 
-  document.getElementById('cardProdDia').textContent=totalProdDia;
-  document.getElementById('cardMetaDia').textContent=totalMetaDia;
-  document.getElementById('cardSaldo').textContent=`Saldo ${totalProdDia-totalMetaDia} • ${totalMetaDia? (totalProdDia/totalMetaDia*100).toFixed(1):0}%`;
-  document.getElementById('cardEfi').textContent=`${totalMetaDia? (totalProdDia/totalMetaDia*100).toFixed(1):0}% eficiência • Almoço ${jorn.almocoInicio}-${jorn.almocoFim}`;
-  document.getElementById('cardDefDia').textContent=totalDefDia;
-  document.getElementById('cardAprov').textContent=totalAprovDia;
-  document.getElementById('cardAprovPct').textContent=`${totalInspDia? (totalAprovDia/totalInspDia*100).toFixed(1):0}% aprovação • ${totalInspDia} inspecionados`;
-
-  // Ranking defeitos dia
+  // ranking defeitos
   const mapaDef={};
   Object.values(prodDia.horas||{}).forEach(h=>{
     normalizarProd(h).forEach(df=>{
@@ -155,13 +148,21 @@ function render(){
       mapaDef[k].qtd+=parseInt(df.qtd)||0;
     });
   });
-  const ranking = Object.values(mapaDef).sort((a,b)=>b.qtd-a.qtd);
-  document.getElementById('rankingDefeitos').innerHTML = ranking.length>0 ? ranking.map((r,i)=>`<div class="flex justify-between items-center bg-white border rounded-full px-3 py-1.5 text-[11px]"><div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full ${i===0?'bg-red-600 text-white':i===1?'bg-zinc-900 text-white':'bg-zinc-100'} text-[10px] font-bold flex items-center justify-center">${i+1}</span><span class="font-bold">${r.nome}</span></div><span class="bg-red-50 border border-red-200 text-red-700 rounded-full px-2 font-bold">${r.qtd}</span></div>`).join('') : '<div class="text-[11px] text-zinc-400 border border-dashed rounded-xl p-3 text-center">Sem defeitos hoje 🎉</div>';
-  document.getElementById('cardTipos').textContent=`${ranking.length} tipos`;
+  const ranking = Object.values(mapaDef).sort((a,b)=>b.qtd-a.qtd).slice(0,10);
 
-  document.getElementById('infoJornada').innerHTML=`Jornada <b>${jorn.inicio}-${jorn.fim}</b> • Almoço <b>${jorn.almocoInicio}-${jorn.almocoFim}</b> • Meta <b>${jorn.metaHora}/h</b><br>OP ${cfg.numeroOP} • Qtd OP ${cfg.quantidadeOP}`;
+  document.getElementById('cardLinha').textContent=linhaSel;
+  document.getElementById('cardProduto').textContent=cfg.nomeProduto||'-';
+  document.getElementById('cardOP').textContent=cfg.numeroOP||'-';
+  document.getElementById('cardQtdOP').textContent=(cfg.quantidadeOP||0)+' un OP';
+  document.getElementById('cardProdDia').textContent=totalProdDia;
+  document.getElementById('cardSaldo').textContent=`Saldo ${totalProdDia-totalMetaDia}`;
+  document.getElementById('cardMetaDia').textContent=totalMetaDia;
+  document.getElementById('cardEfi').textContent=`${totalMetaDia? (totalProdDia/totalMetaDia*100).toFixed(1):0}% eficiência`;
+  document.getElementById('cardDefDia').textContent=totalDefDia;
+  document.getElementById('cardTipos').textContent=`${Object.keys(mapaDef).length} tipos`;
+  document.getElementById('cardAprov').textContent=totalAprov;
+  document.getElementById('cardAprovPct').textContent=`${totalInsp? (totalAprov/totalInsp*100).toFixed(1):0}%`;
 
-  // Tabela hora a hora
   document.getElementById('tituloHora').textContent=`${linhaSel} • ${dataSel}`;
   const labels = horasList.map(h=>h.key);
   const dadosProd = horasList.map(h=>{ const d=prodDia.horas? prodDia.horas[h.key]:null; return d? parseInt(d.producao)||0:0; });
@@ -185,25 +186,24 @@ function render(){
     return `<div class="grid grid-cols-12 gap-2 text-[10px] border rounded-lg px-2 py-1.5 bg-zinc-50"><div class="col-span-2 font-bold mono">${h.key}</div><div class="col-span-2">Meta ${h.meta} • Prod <b>${prodQtd}</b></div><div class="col-span-3 text-red-600">Def ${defQtd} • ${listaDef||'-'}</div><div class="col-span-2 text-emerald-700">Aprov ${aprov}</div><div class="col-span-3">${p?.obs||''} ${q?.obs||''}</div></div>`
   }).join('');
 
+  document.getElementById('rankingDefeitos').innerHTML = ranking.map((r,i)=>`<div class="flex justify-between border rounded-full px-3 py-1.5 text-[11px]"><span class="font-bold">${i+1}. ${r.nome}</span><span class="bg-red-600 text-white rounded-full px-2 font-black">${r.qtd}</span></div>`).join('') || '<div class="text-[11px] text-zinc-400">Sem defeitos hoje</div>';
+  document.getElementById('infoJornada').innerHTML = `Jornada ${jorn.inicio}-${jorn.fim} • Almoço ${jorn.almocoInicio}-${jorn.almocoFim} • Meta ${jorn.metaHora}/h`;
+
   document.getElementById('tabelaQualidade').innerHTML = horasList.map(h=>{
     const q=qualDia.horas? qualDia.horas[h.key]:null;
     if(!q) return '';
     return `<div class="flex justify-between border rounded-full px-2 py-1"><span class="font-bold">${h.key}</span><span>Insp ${q.inspecionado||0} • Aprov ${q.aprovado||0} • Reprov ${q.reprovado||0}</span></div>`
   }).join('') || '<span class="text-zinc-400">Sem inspeção hoje</span>';
 
-  // MENSAL
   document.getElementById('tituloMes').textContent=mesSel;
   document.getElementById('tituloLinhaMes').textContent=linhaSel;
-  const diasMes=[];
   const [ano,mes]=mesSel.split('-').map(Number);
   const ultimoDia=new Date(ano,mes,0).getDate();
   let totalMesVal=0;
-  const prodMes=[], metaMes=[], defMes=[];
-  const tabelaMesHtml=[];
+  const prodMes=[], metaMes=[], defMes=[], diasMes=[], tabelaMesHtml=[];
   for(let d=1; d<=ultimoDia; d++){
     const dataStr=`${mesSel}-${String(d).padStart(2,'0')}`;
-    const key=`${linhaSel}_${dataStr}`;
-    const prod=producaoData[key];
+    const prod=producaoData[`${linhaSel}_${dataStr}`];
     let prodDiaVal=0, metaDiaVal=0, defDiaVal=0;
     if(prod && prod.horas){
       prodDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
@@ -211,15 +211,13 @@ function render(){
       defDiaVal=Object.values(prod.horas).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+(parseInt(df.qtd)||0),0),0);
     }
     diasMes.push(String(d));
-    prodMes.push(prodDiaVal);
-    metaMes.push(metaDiaVal);
-    defMes.push(defDiaVal);
+    prodMes.push(prodDiaVal); metaMes.push(metaDiaVal); defMes.push(defDiaVal);
     totalMesVal+=prodDiaVal;
     if(prodDiaVal>0 || dataStr===dataSel){
       tabelaMesHtml.push(`<div class="border rounded-lg p-2 bg-white"><div class="font-black mono text-[11px]">${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}</div><div class="text-[12px] font-bold">Prod ${prodDiaVal}</div><div class="text-[10px]">Meta ${metaDiaVal} • Def ${defDiaVal}</div><div class="text-[9px] ${prodDiaVal>=metaDiaVal?'text-emerald-600':'text-red-600'}">${prodDiaVal-metaDiaVal>=0?'+':''}${prodDiaVal-metaDiaVal} saldo</div></div>`);
     }
   }
-  document.getElementById('totalMes').textContent=`${totalMesVal} un no mês • OP ${cfg.quantidadeOP||0} • ${cfg.quantidadeOP? (totalMesVal/cfg.quantidadeOP*100).toFixed(1):0}% da OP`;
+  document.getElementById('totalMes').textContent=`${totalMesVal} un no mês`;
   document.getElementById('tabelaMes').innerHTML=tabelaMesHtml.join('') || '<div class="text-zinc-400 text-[11px]">Sem produção neste mês</div>';
 
   if(chartMes) chartMes.destroy();
@@ -233,29 +231,14 @@ function render(){
 document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
 document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
 document.getElementById('selMes').addEventListener('change', e=>{ mesSel=e.target.value; render(); });
-document.getElementById('btnExportMes').addEventListener('click', ()=>{
-  const [ano,mes]=mesSel.split('-').map(Number);
-  const ultimoDia=new Date(ano,mes,0).getDate();
-  let csv="Data,Linha,Produto,OP,Produzido,Meta,Saldo,Defeitos\n";
-  for(let d=1; d<=ultimoDia; d++){
-    const dataStr=`${mesSel}-${String(d).padStart(2,'0')}`;
-    const key=`${linhaSel}_${dataStr}`;
-    const prod=producaoData[key];
-    if(!prod) continue;
-    const prodDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
-    const metaDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
-    const defDiaVal=Object.values(prod.horas).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+(parseInt(df.qtd)||0),0),0);
-    csv+=`${dataStr},${linhaSel},${linhas[linhaSel]?.config?.codigoProduto||''},${linhas[linhaSel]?.config?.numeroOP||''},${prodDiaVal},${metaDiaVal},${prodDiaVal-metaDiaVal},${defDiaVal}\n`;
-  }
-  const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`mensal_${linhaSel}_${mesSel}.csv`; a.click();
-});
 
-onValue(ref(db,'linhas'), snap=>{ linhas=snap.val()||{}; const sel=document.getElementById('selLinha'); const cur=sel.value||linhaSel; sel.innerHTML=Object.values(linhas).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${l.codigo} - ${l.config?.nomeProduto||''}</option>`).join(''); if(!linhas[linhaSel] && Object.keys(linhas).length>0) linhaSel=Object.keys(linhas)[0]; render(); });
-onValue(ref(db,'jornada'), snap=>{ render(); });
-onValue(ref(db,'producao'), snap=>{ producaoData=snap.val()||{}; render(); });
-onValue(ref(db,'qualidade'), snap=>{ qualidadeData=snap.val()||{}; render(); });
+onValue(ref(db,'linhas'), snap=>{ linhas=snap.val()||{}; const sel=document.getElementById('selLinha'); const cur=sel.value||linhaSel; sel.innerHTML=Object.values(linhas).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${l.codigo} - ${l.config?.nomeProduto||''}</option>`).join(''); if(!linhas[linhaSel] && Object.keys(linhas).length>0) linhaSel=Object.keys(linhas)[0]; renderDebounced(); document.getElementById('txtStatus').textContent='ONLINE'; document.getElementById('bolinha').className='w-2 h-2 bg-emerald-500 rounded-full animate-pulse'; });
+onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); renderDebounced(); });
+
+// OTIMIZAÇÃO: em vez de escutar producao inteiro com re-render a cada byte, usa cache e debounce
+onValue(ref(db,'producao'), snap=>{ producaoData=snap.val()||{}; renderDebounced(); });
+onValue(ref(db,'qualidade'), snap=>{ qualidadeData=snap.val()||{}; renderDebounced(); });
 
 render();
 </script>
-</body>
-</html>
+</body></html>

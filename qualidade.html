@@ -32,9 +32,10 @@
 
 <div id="root" class="max-w-[1100px] mx-auto p-4"></div>
 
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
@@ -47,6 +48,24 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+
+let isConnected=false;
+let pendingQueue=JSON.parse(localStorage.getItem('pending_qualidade_queue')||'[]');
+onValue(ref(db,'.info/connected'), snap=>{
+  isConnected=!!snap.val();
+  const b=document.getElementById('bolinha'), t=document.getElementById('txtStatus');
+  if(b&&t){
+    if(isConnected){ b.className='w-2 h-2 bg-emerald-500 animate-pulse rounded-full'; t.textContent='ONLINE'; flushQueue(); }
+    else { b.className='w-2 h-2 bg-amber-500 rounded-full'; t.textContent='OFFLINE - LOCAL'; }
+  }
+});
+function queueUpdate(updates){ Object.entries(updates).forEach(([p,v])=>{pendingQueue.push({path:p,value:v})}); localStorage.setItem('pending_qualidade_queue', JSON.stringify(pendingQueue)); }
+function flushQueue(){
+  if(!isConnected||!pendingQueue.length) return;
+  const batch={}; pendingQueue.forEach(i=>batch[i.path]=i.value);
+  update(ref(db), batch).then(()=>{ pendingQueue=[]; localStorage.removeItem('pending_qualidade_queue'); });
+}
+function safeUpdate(updates){ if(!isConnected){ queueUpdate(updates); return; } update(ref(db), updates).catch(()=>queueUpdate(updates)); }
 
 function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
 function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
@@ -64,13 +83,10 @@ function Jo(e){
   return n;
 }
 
-
-let linhas=[], jornada=Ks(),
-function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
- producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
+let linhas=[], jornada=Ks(), producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
+let cacheQualDia={}, cacheProdDia={};
 function k(d,g){ return `${d}_${g}`; }
-function Tprod(d,g){ const key=k(d,g); return producaoData[key] || {horas:{}}; }
-function Tqual(d,g){ const key=k(d,g); if(qualidadeData[key]) return qualidadeData[key]; let horas={}; Jo(jornada).forEach(h=>{ horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; }); return {horas}; }
+function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
 
 function normalizarProd(d){
   if(!d) return [];
@@ -80,16 +96,32 @@ function normalizarProd(d){
   return [];
 }
 
-function saveQualidade(linha,data,dados){
-  qualidadeData[k(linha,data)]=dados;
-  set(ref(db,'qualidade/'+k(linha,data)), dados);
-  setTimeout(()=>render(),50);
+function saveQualidadeCampo(linha,data,horaKey, field, value){
+  const basePath = `qualidade/${linha}_${data}/horas/${horaKey}`;
+  const updates={};
+  updates[`${basePath}/${field}`]=value;
+  updates[`qualidade/${linha}_${data}/updatedAt`]=serverTimestamp();
+  updates[`qualidade/${linha}_${data}/linha`]=linha;
+  updates[`qualidade/${linha}_${data}/data`]=data;
+  if(k(linha,data)===`${linhaSel}_${dataSel}`){
+    if(!cacheQualDia.horas) cacheQualDia.horas={};
+    if(!cacheQualDia.horas[horaKey]) cacheQualDia.horas[horaKey]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""};
+    cacheQualDia.horas[horaKey][field]=value;
+  }
+  safeUpdate(updates);
 }
 
 function render(){
-  const prod=Tprod(linhaSel,dataSel);
-  const qual=Tqual(linhaSel,dataSel);
-  document.getElementById('selLinha').innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo}</option>`).join('');
+  const linhaObj = linhas.find(l=>l.id===linhaSel);
+  const jornadaLinha = getJornadaLinha(linhaObj);
+  const horasList = Jo(jornadaLinha);
+  const prod = cacheProdDia;
+  const qual = cacheQualDia.horas ? cacheQualDia : {horas:{}};
+  if(!qual.horas) qual.horas={};
+  // garante estrutura
+  horasList.forEach(h=>{ if(!qual.horas[h.key]) qual.horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; });
+
+  document.getElementById('selLinha').innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo||l.id}</option>`).join('');
   document.getElementById('selData').value=dataSel;
 
   const totalProd=Object.values(prod.horas||{}).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
@@ -101,12 +133,11 @@ function render(){
   document.getElementById('root').innerHTML=`
     <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4">
       <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO (PROD)</div><div class="text-[20px] font-black">${totalProd}</div><div class="text-[10px] text-red-600">${totalDefProd} defeitos apontados</div></div>
-      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">INSPECIONADO (QUAL)</div><div class="text-[20px] font-black">${totalInsp}</div></div>
-      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[10px] text-emerald-700 font-bold">APROVADO</div><div class="text-[20px] font-black text-emerald-700">${totalAprov}</div><div class="text-[10px]">${totalInsp? (totalAprov/totalInsp*100).toFixed(1):0}%</div></div>
-      <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] text-red-700 font-bold">REPROVADO</div><div class="text-[20px] font-black text-red-600">${totalReprov}</div><div class="text-[10px]">${totalInsp? (totalReprov/totalInsp*100).toFixed(1):0}%</div></div>
-      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">STATUS QUALIDADE</div><div class="text-[14px] font-black">${totalReprov>0?'⚠️ COM REPROVA':'✅ OK'}</div><div class="text-[10px] text-zinc-400">Linha ${linhaSel}</div></div>
+      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">INSPECIONADO</div><div class="text-[20px] font-black">${totalInsp}</div><div class="text-[10px] text-zinc-500">${totalInsp? ((totalAprov/totalInsp*100)||0).toFixed(1):0}% aprov</div></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[10px] font-bold text-emerald-700">APROVADO</div><div class="text-[20px] font-black text-emerald-700">${totalAprov}</div><div class="text-[10px] text-emerald-700">${totalInsp? ((totalAprov/totalInsp*100)||0).toFixed(0):0}%</div></div>
+      <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] font-bold text-red-700">REPROVADO</div><div class="text-[20px] font-black text-red-600">${totalReprov}</div><div class="text-[10px] text-red-700">${totalInsp? ((totalReprov/totalInsp*100)||0).toFixed(1):0}% do total</div></div>
+      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">STATUS QUALIDADE</div><div class="text-[14px] font-black">${totalReprov>0?'⚠️ COM REPROVA':'✅ OK'}</div><div class="text-[10px] text-zinc-400">Linha ${linhaSel} • ${isConnected?'SYNC GRANULAR':'OFFLINE'}</div></div>
     </div>
-
     <div class="bg-white border rounded-xl p-3">
       <h3 class="font-black text-[11px] tracking-widest mb-3">INSPEÇÃO HORA A HORA • ${linhaSel} • ${dataSel}</h3>
       <div class="grid grid-cols-12 gap-2 text-[9px] font-bold text-zinc-500 tracking-widest bg-zinc-50 rounded-full px-3 py-2 mb-2">
@@ -116,7 +147,7 @@ function render(){
         <div class="col-span-6">QUALIDADE - INSPEÇÃO</div>
       </div>
       <div class="space-y-2">
-        ${Jo().map(h=>{
+        ${horasList.map(h=>{
           const p = prod.horas ? prod.horas[h.key] : null;
           const q = qual.horas[h.key] || {inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""};
           const prodQtd = p? p.producao||0 : 0;
@@ -132,17 +163,9 @@ function render(){
               <div class="col-span-2"><label class="text-[8px] font-bold text-red-700">REPROV</label><input data-hora="${h.key}" data-field="reprovado" type="number" value="${q.reprovado}" class="w-full border border-red-200 bg-red-50 rounded-full px-2 py-2 text-[11px] font-black text-center text-red-600"></div>
               <div class="col-span-2"><label class="text-[8px] font-bold">RETRAB</label><input data-hora="${h.key}" data-field="retrabalho" type="number" value="${q.retrabalho}" class="w-full border rounded-full px-2 py-2 text-[11px] font-bold text-center"></div>
               <div class="col-span-2"><label class="text-[8px] font-bold">OBS</label><input data-hora="${h.key}" data-field="obs" value="${q.obs||''}" placeholder="Obs qual..." class="w-full border rounded-full px-2 py-2 text-[10px]"></div>
-              <div class="col-span-12 flex gap-1 mt-1">
-                <button data-apply="${h.key}" class="flex-1 bg-zinc-900 text-white rounded-full py-1.5 text-[9px] font-black">✓ SALVAR HORA</button>
-                <span class="text-[9px] text-zinc-500 self-center">${q.inspecionado? `Aprov ${q.inspecionado? ((q.aprovado/q.inspecionado*100)||0).toFixed(0):0}%`:''}</span>
-              </div>
             </div>
           </div>`
         }).join('')}
-      </div>
-      <div class="mt-4 flex gap-2">
-        <button id="btnCSVQual" class="border rounded-full px-4 py-2 text-[10px] font-bold">EXPORTAR CSV QUALIDADE</button>
-        <button id="btnRelatorio" class="bg-emerald-600 text-white rounded-full px-4 py-2 text-[10px] font-black">GERAR RELATÓRIO DO DIA</button>
       </div>
     </div>
   `;
@@ -150,45 +173,52 @@ function render(){
   document.querySelectorAll('input[data-hora]').forEach(inp=>{
     inp.addEventListener('change', e=>{
       const hora=e.target.dataset.hora, field=e.target.dataset.field;
-      let novoHoras={...qual.horas};
       let val= field==='obs'? e.target.value : parseInt(e.target.value)||0;
-      let upd={...(novoHoras[hora]||{inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}), [field]:val};
-      // auto calcula aprovado = inspecionado - reprovado - retrabalho se mudar inspecionado
       if(field==='inspecionado'){
-        const reprov=parseInt(upd.reprovado)||0, retr=parseInt(upd.retrabalho)||0;
-        upd.aprovado=Math.max(0, val-reprov-retr);
+        // auto calcula aprovado
+        const current = cacheQualDia.horas[hora]||{};
+        const reprov=parseInt(current.reprovado)||0, retr=parseInt(current.retrabalho)||0;
+        const novoAprov=Math.max(0, val-reprov-retr);
+        saveQualidadeCampo(linhaSel,dataSel,hora,'aprovado', novoAprov);
       }
-      novoHoras[hora]=upd;
-      saveQualidade(linhaSel,dataSel,{...qual, horas:novoHoras});
+      saveQualidadeCampo(linhaSel,dataSel,hora,field,val);
     });
-  });
-  document.getElementById('btnCSVQual')?.addEventListener('click', ()=>{
-    let csv="Linha,Data,Hora,Produzido,DefeitosProd,Inspecionado,Aprovado,Reprovado,Retrabalho,ObsQual\n";
-    Jo(jornada).forEach(h=>{
-      const p=prod.horas? prod.horas[h.key]:null;
-      const q=qual.horas[h.key]||{};
-      const prodQtd=p? p.producao||0:0;
-      const defProd= p? normalizarProd(p).map(x=>`${x.nome}:${x.qtd}`).join('|') : '';
-      csv+=`${linhaSel},${dataSel},${h.key},${prodQtd},"${defProd}",${q.inspecionado||0},${q.aprovado||0},${q.reprovado||0},${q.retrabalho||0},"${(q.obs||'').replace(/"/g,'')}"\n`;
-    });
-    const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
-    const a=document.createElement('a'); a.href=url; a.download=`qualidade_${linhaSel}_${dataSel}.csv`; a.click();
   });
 }
 
-document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
-document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; subscribeDia(); });
+document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; subscribeDia(); });
+
+let unsubProd=null, unsubQual=null;
+function subscribeDia(){
+  if(unsubProd) unsubProd(); if(unsubQual) unsubQual();
+  const key = `${linhaSel}_${dataSel}`;
+  unsubProd = onValue(ref(db,'producao/'+key), snap=>{ cacheProdDia = snap.val()||{horas:{}}; render(); });
+  unsubQual = onValue(ref(db,'qualidade/'+key), snap=>{
+    const val=snap.val();
+    if(val) cacheQualDia=val;
+    else {
+      // init vazio com horas da jornada
+      const linhaObj = linhas.find(l=>l.id===linhaSel);
+      const jorn = linhaObj?.config?.jornada || jornada;
+      const horas={};
+      Jo(jorn).forEach(h=>{ horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; });
+      cacheQualDia={horas};
+    }
+    render();
+  });
+}
 
 onValue(ref(db,'linhas'), snap=>{
   if(snap.val()){ linhas=Object.values(snap.val()); if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; }
   else { linhas=[{id:'AUT01', codigo:'AUT01'}]; }
   render();
-  document.getElementById('txtStatus').textContent='ONLINE'; document.getElementById('bolinha').className='w-2 h-2 bg-emerald-500 animate-pulse rounded-full';
+  document.getElementById('txtStatus').textContent=isConnected?'ONLINE':'OFFLINE'; 
+  document.getElementById('bolinha').className='w-2 h-2 '+(isConnected?'bg-emerald-500 animate-pulse':'bg-amber-500')+' rounded-full';
 });
-onValue(ref(db,'producao'), snap=>{ if(snap.val()){ producaoData=snap.val(); render(); } });
-onValue(ref(db,'qualidade'), snap=>{ if(snap.val()){ qualidadeData=snap.val(); render(); } });
+onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); });
 
+subscribeDia();
 render();
 </script>
-</body>
-</html>
+</body></html>

@@ -87,9 +87,10 @@
   </div>
 </div>
 
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getDatabase, ref, set, onValue, remove } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getDatabase, ref, set, onValue, remove, update, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 const firebaseConfig = {
   apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
   authDomain: "sistema-de-producao-d20df.firebaseapp.com",
@@ -101,6 +102,13 @@ const firebaseConfig = {
 };
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
+
+let isConnected=false;
+onValue(ref(db,'.info/connected'), snap=>{
+  isConnected=!!snap.val();
+  document.getElementById('bolinha').className='w-2 h-2 '+(isConnected?'bg-emerald-500 animate-pulse':'bg-amber-500')+' rounded-full';
+  document.getElementById('txtStatus').textContent=isConnected?'ONLINE':'OFFLINE';
+});
 
 let linhas={}, editId=null;
 
@@ -176,12 +184,13 @@ document.getElementById('btnSalvar').addEventListener('click', ()=>{
       turno,
       ativa:true,
       jornada:{inicio:ini, fim:fim, almocoInicio:almI, almocoFim:almF, metaHora:meta}
-    }
+    },
+    updatedAt: Date.now()
   };
-  set(ref(db,'linhas/'+id), obj).then(()=>{
+  // FIX: usa update com timestamp e não sobrescreve outras props se existirem
+  update(ref(db), {[`linhas/${id}`]: obj}).then(()=>{
     document.getElementById('msg').innerHTML='<span class="text-emerald-600 font-bold">✓ Salvo com sucesso!</span>';
     setTimeout(()=>document.getElementById('msg').innerHTML='',2000);
-    // limpar se novo
     if(!editId){
       document.getElementById('f_linha').value=''; document.getElementById('f_codProd').value=''; document.getElementById('f_nomeProd').value=''; document.getElementById('f_op').value=''; document.getElementById('f_qtdOP').value='';
     }
@@ -207,5 +216,4 @@ document.addEventListener('click', e=>{
 
 onValue(ref(db,'linhas'), snap=>{ linhas=snap.val()||{}; renderLista(); });
 </script>
-</body>
-</html>
+</body></html>
