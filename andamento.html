@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ANDAMENTO - Produção por Linha</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>body{background:#f8f7f5} .mono{font-family:monospace}</style>
+</head>
+<body>
+<div class="bg-zinc-900 text-white sticky top-0 z-30 border-b border-zinc-800">
+  <div class="max-w-[1400px] mx-auto px-4 py-2.5 flex justify-between items-center flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 bg-white text-zinc-900 rounded-full flex items-center justify-center font-black text-[14px]">P</div>
+      <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest leading-none">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">SISTEMA ONLINE</div></div>
+      <nav class="ml-4 flex items-center gap-1 bg-zinc-800 rounded-full p-1">
+        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">CADASTRO</a>
+        <a href="producao.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-white text-zinc-900">ANDAMENTO</a>
+      </nav>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none"></select>
+      <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white outline-none hidden md:block">
+      <select id="selMes" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white"><option value="2026-01">Jan 26</option><option value="2026-02">Fev 26</option><option value="2026-03">Mar 26</option><option value="2026-04">Abr 26</option><option value="2026-05">Mai 26</option><option value="2026-06">Jun 26</option><option value="2026-07">Jul 26</option><option value="2026-08" selected>Ago 26</option><option value="2026-09">Set 26</option><option value="2026-10">Out 26</option><option value="2026-11">Nov 26</option><option value="2026-12">Dez 26</option></select>
+      </div><div class="flex items-center gap-2">
+      <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-[1400px] mx-auto p-4 space-y-4">
+  <!-- CARDS TOPO -->
+  <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">LINHA</div><div id="cardLinha" class="text-[18px] font-black mono">AUT01</div><div id="cardProduto" class="text-[10px] text-zinc-500">-</div></div>
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">OP ATUAL</div><div id="cardOP" class="text-[14px] font-black">-</div><div id="cardQtdOP" class="text-[10px] text-zinc-500">0 un</div></div>
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">PRODUZIDO DIA</div><div id="cardProdDia" class="text-[20px] font-black">0</div><div id="cardSaldo" class="text-[10px]">Saldo 0</div></div>
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">META DIA</div><div id="cardMetaDia" class="text-[20px] font-black">0</div><div id="cardEfi" class="text-[10px]">0% eficiência</div></div>
+    <div class="bg-red-50 border border-red-200 rounded-[16px] p-4"><div class="text-[10px] font-bold text-red-700">DEFEITOS DIA</div><div id="cardDefDia" class="text-[20px] font-black text-red-600">0</div><div id="cardTipos" class="text-[10px]">0 tipos</div></div>
+    <div class="bg-emerald-50 border border-emerald-200 rounded-[16px] p-4"><div class="text-[10px] font-bold text-emerald-700">APROVADO QUALIDADE</div><div id="cardAprov" class="text-[20px] font-black text-emerald-700">0</div><div id="cardAprovPct" class="text-[10px]">0%</div></div>
+  </div>
+
+  <!-- GRÁFICO HORA A HORA + TABELA -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="lg:col-span-2 bg-white rounded-[20px] border p-4">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="font-black text-[11px] tracking-widest">PRODUÇÃO HORA A HORA • <span id="tituloHora"></span></h3>
+        <span class="text-[10px] bg-zinc-100 rounded-full px-2 py-1">Meta vs Produzido vs Defeitos</span>
+      </div>
+      <canvas id="chartHora" height="180"></canvas>
+      <div id="tabelaHora" class="mt-4 space-y-1 max-h-[300px] overflow-auto"></div>
+    </div>
+    <div class="bg-white rounded-[20px] border p-4">
+      <h3 class="font-black text-[11px] tracking-widest mb-3">🏆 RANKING DEFEITOS DO DIA</h3>
+      <div id="rankingDefeitos" class="space-y-1.5"></div>
+      <div class="mt-4">
+        <h4 class="font-black text-[10px] tracking-widest text-zinc-500 mb-2">ALMOÇO / JORNADA</h4>
+        <div id="infoJornada" class="text-[11px] bg-zinc-50 border rounded-xl p-3"></div>
+      </div>
+      <div class="mt-4">
+        <h4 class="font-black text-[10px] tracking-widest text-zinc-500 mb-2">QUALIDADE HORA A HORA</h4>
+        <div id="tabelaQualidade" class="space-y-1 text-[11px]"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENSAL -->
+  <div class="bg-white rounded-[20px] border p-4">
+    <div class="flex justify-between items-center mb-3 flex-wrap gap-2">
+      <h3 class="font-black text-[11px] tracking-widest">📅 ANDAMENTO MENSAL • <span id="tituloMes"></span> • LINHA <span id="tituloLinhaMes"></span></h3>
+      <div class="flex gap-2">
+        <button id="btnExportMes" class="border rounded-full px-3 py-1.5 text-[10px] font-bold">EXPORTAR CSV MENSAL</button>
+        <span id="totalMes" class="bg-zinc-900 text-white rounded-full px-3 py-1.5 text-[10px] font-bold">0 un no mês</span>
+      </div>
+    </div>
+    <canvas id="chartMes" height="100"></canvas>
+    <div id="tabelaMes" class="mt-4 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+const firebaseConfig = {
+  apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
+  authDomain: "sistema-de-producao-d20df.firebaseapp.com",
+  databaseURL: "https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",
+  projectId: "sistema-de-producao-d20df",
+  storageBucket: "sistema-de-producao-d20df.firebasestorage.app",
+  messagingSenderId: "104285628618",
+  appId: "1:104285628618:web:73e33818c283122b9a2c33"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
+function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
+function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
+function Jo(e){ 
+  let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim);
+  let metaBase = e.metaHora || 100;
+  while(t<r){
+    if(t>=l && t<u){ t=u; continue; }
+    let i=t+60;
+    if(t<l && i>l){ let dur=l-t; n.push({key:Do(t)+'-'+Do(l), label:Do(t)+' - '+Do(l)+' ('+dur+'m)', inicio:t, fim:l, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t=u; continue; }
+    if(t===u && (u%60)!==0){ let proximaHoraCheia=Math.ceil(t/60)*60; let dur=Math.min(proximaHoraCheia,r)-t; if(dur>0){ n.push({key:Do(t)+'-'+Do(t+dur), label:Do(t)+' - '+Do(t+dur)+' ('+dur+'m)', inicio:t, fim:t+dur, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t+=dur; continue; } }
+    let fimReal=Math.min(i,r); if(fimReal>l && t<l){ fimReal=l; } let dur=fimReal-t; if(dur<=0){ t=i; continue; } let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60); n.push({key:Do(t)+(dur!==60?'-'+Do(fimReal):''), label:Do(t)+' - '+Do(fimReal)+(dur!==60?' ('+dur+'m)':''), inicio:t, fim:fimReal, duracao:dur, meta:metaProp, parcial:dur!==60}); t=fimReal; if(t===l) t=u;
+  }
+  return n;
+}
+
+let linhas={}, jornada=Ks(), producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10), mesSel=new Date().toISOString().slice(0,7);
+function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
+function normalizarProd(d){ if(!d) return []; if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome); if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome); if(d.defeito>0) return [{nome:d.defeitoNome||'Defeito', qtd:d.defeito}]; return []; }
+function totalHoraProd(d){ return normalizarProd(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0); }
+
+let chartHora=null, chartMes=null;
+
+function render(){
+  const linha = linhas[linhaSel];
+  const cfg = linha?.config||{};
+  const jorn = getJornadaLinha(linha);
+  const horasList = Jo(jorn);
+  const keyDia = `${linhaSel}_${dataSel}`;
+  const prodDia = producaoData[keyDia] || {horas:{}};
+  const qualDia = qualidadeData[keyDia] || {horas:{}};
+
+  // Cards
+  document.getElementById('cardLinha').textContent=linhaSel;
+  document.getElementById('cardProduto').textContent=`${cfg.codigoProduto||''} - ${cfg.nomeProduto||''}`;
+  document.getElementById('cardOP').textContent=cfg.numeroOP||'-';
+  document.getElementById('cardQtdOP').textContent=`${cfg.quantidadeOP||0} un • Cliente ${cfg.cliente||''}`;
+
+  const totalProdDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
+  const totalMetaDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+(parseInt(b.meta)||0),0) || horasList.reduce((a,b)=>a+b.meta,0);
+  const totalDefDia = Object.values(prodDia.horas||{}).reduce((a,b)=>a+totalHoraProd(b),0);
+  const totalAprovDia = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.aprovado)||0),0);
+  const totalInspDia = Object.values(qualDia.horas||{}).reduce((a,b)=>a+(parseInt(b.inspecionado)||0),0);
+
+  document.getElementById('cardProdDia').textContent=totalProdDia;
+  document.getElementById('cardMetaDia').textContent=totalMetaDia;
+  document.getElementById('cardSaldo').textContent=`Saldo ${totalProdDia-totalMetaDia} • ${totalMetaDia? (totalProdDia/totalMetaDia*100).toFixed(1):0}%`;
+  document.getElementById('cardEfi').textContent=`${totalMetaDia? (totalProdDia/totalMetaDia*100).toFixed(1):0}% eficiência • Almoço ${jorn.almocoInicio}-${jorn.almocoFim}`;
+  document.getElementById('cardDefDia').textContent=totalDefDia;
+  document.getElementById('cardAprov').textContent=totalAprovDia;
+  document.getElementById('cardAprovPct').textContent=`${totalInspDia? (totalAprovDia/totalInspDia*100).toFixed(1):0}% aprovação • ${totalInspDia} inspecionados`;
+
+  // Ranking defeitos dia
+  const mapaDef={};
+  Object.values(prodDia.horas||{}).forEach(h=>{
+    normalizarProd(h).forEach(df=>{
+      const k=df.nome.toLowerCase();
+      if(!mapaDef[k]) mapaDef[k]={nome:df.nome, qtd:0};
+      mapaDef[k].qtd+=parseInt(df.qtd)||0;
+    });
+  });
+  const ranking = Object.values(mapaDef).sort((a,b)=>b.qtd-a.qtd);
+  document.getElementById('rankingDefeitos').innerHTML = ranking.length>0 ? ranking.map((r,i)=>`<div class="flex justify-between items-center bg-white border rounded-full px-3 py-1.5 text-[11px]"><div class="flex items-center gap-2"><span class="w-5 h-5 rounded-full ${i===0?'bg-red-600 text-white':i===1?'bg-zinc-900 text-white':'bg-zinc-100'} text-[10px] font-bold flex items-center justify-center">${i+1}</span><span class="font-bold">${r.nome}</span></div><span class="bg-red-50 border border-red-200 text-red-700 rounded-full px-2 font-bold">${r.qtd}</span></div>`).join('') : '<div class="text-[11px] text-zinc-400 border border-dashed rounded-xl p-3 text-center">Sem defeitos hoje 🎉</div>';
+  document.getElementById('cardTipos').textContent=`${ranking.length} tipos`;
+
+  document.getElementById('infoJornada').innerHTML=`Jornada <b>${jorn.inicio}-${jorn.fim}</b> • Almoço <b>${jorn.almocoInicio}-${jorn.almocoFim}</b> • Meta <b>${jorn.metaHora}/h</b><br>OP ${cfg.numeroOP} • Qtd OP ${cfg.quantidadeOP}`;
+
+  // Tabela hora a hora
+  document.getElementById('tituloHora').textContent=`${linhaSel} • ${dataSel}`;
+  const labels = horasList.map(h=>h.key);
+  const dadosProd = horasList.map(h=>{ const d=prodDia.horas? prodDia.horas[h.key]:null; return d? parseInt(d.producao)||0:0; });
+  const dadosMeta = horasList.map(h=>h.meta);
+  const dadosDef = horasList.map(h=>{ const d=prodDia.horas? prodDia.horas[h.key]:null; return d? totalHoraProd(d):0; });
+
+  if(chartHora) chartHora.destroy();
+  chartHora = new Chart(document.getElementById('chartHora'), {
+    type:'bar',
+    data:{labels, datasets:[{label:'Meta', data:dadosMeta, backgroundColor:'#e4e4e7'}, {label:'Produzido', data:dadosProd, backgroundColor:'#18181b'}, {label:'Defeitos', data:dadosDef, backgroundColor:'#dc2626'}]},
+    options:{responsive:true, plugins:{legend:{position:'bottom', labels:{font:{size:10}}}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  document.getElementById('tabelaHora').innerHTML = horasList.map(h=>{
+    const p=prodDia.horas? prodDia.horas[h.key]:null;
+    const q=qualDia.horas? qualDia.horas[h.key]:null;
+    const prodQtd=p? p.producao||0:0;
+    const defQtd=p? totalHoraProd(p):0;
+    const aprov=q? q.aprovado||0:0;
+    const listaDef=p? normalizarProd(p).map(df=>`${df.nome}:${df.qtd}`).join(', '):'';
+    return `<div class="grid grid-cols-12 gap-2 text-[10px] border rounded-lg px-2 py-1.5 bg-zinc-50"><div class="col-span-2 font-bold mono">${h.key}</div><div class="col-span-2">Meta ${h.meta} • Prod <b>${prodQtd}</b></div><div class="col-span-3 text-red-600">Def ${defQtd} • ${listaDef||'-'}</div><div class="col-span-2 text-emerald-700">Aprov ${aprov}</div><div class="col-span-3">${p?.obs||''} ${q?.obs||''}</div></div>`
+  }).join('');
+
+  document.getElementById('tabelaQualidade').innerHTML = horasList.map(h=>{
+    const q=qualDia.horas? qualDia.horas[h.key]:null;
+    if(!q) return '';
+    return `<div class="flex justify-between border rounded-full px-2 py-1"><span class="font-bold">${h.key}</span><span>Insp ${q.inspecionado||0} • Aprov ${q.aprovado||0} • Reprov ${q.reprovado||0}</span></div>`
+  }).join('') || '<span class="text-zinc-400">Sem inspeção hoje</span>';
+
+  // MENSAL
+  document.getElementById('tituloMes').textContent=mesSel;
+  document.getElementById('tituloLinhaMes').textContent=linhaSel;
+  const diasMes=[];
+  const [ano,mes]=mesSel.split('-').map(Number);
+  const ultimoDia=new Date(ano,mes,0).getDate();
+  let totalMesVal=0;
+  const prodMes=[], metaMes=[], defMes=[];
+  const tabelaMesHtml=[];
+  for(let d=1; d<=ultimoDia; d++){
+    const dataStr=`${mesSel}-${String(d).padStart(2,'0')}`;
+    const key=`${linhaSel}_${dataStr}`;
+    const prod=producaoData[key];
+    let prodDiaVal=0, metaDiaVal=0, defDiaVal=0;
+    if(prod && prod.horas){
+      prodDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
+      metaDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
+      defDiaVal=Object.values(prod.horas).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+(parseInt(df.qtd)||0),0),0);
+    }
+    diasMes.push(String(d));
+    prodMes.push(prodDiaVal);
+    metaMes.push(metaDiaVal);
+    defMes.push(defDiaVal);
+    totalMesVal+=prodDiaVal;
+    if(prodDiaVal>0 || dataStr===dataSel){
+      tabelaMesHtml.push(`<div class="border rounded-lg p-2 bg-white"><div class="font-black mono text-[11px]">${String(d).padStart(2,'0')}/${String(mes).padStart(2,'0')}</div><div class="text-[12px] font-bold">Prod ${prodDiaVal}</div><div class="text-[10px]">Meta ${metaDiaVal} • Def ${defDiaVal}</div><div class="text-[9px] ${prodDiaVal>=metaDiaVal?'text-emerald-600':'text-red-600'}">${prodDiaVal-metaDiaVal>=0?'+':''}${prodDiaVal-metaDiaVal} saldo</div></div>`);
+    }
+  }
+  document.getElementById('totalMes').textContent=`${totalMesVal} un no mês • OP ${cfg.quantidadeOP||0} • ${cfg.quantidadeOP? (totalMesVal/cfg.quantidadeOP*100).toFixed(1):0}% da OP`;
+  document.getElementById('tabelaMes').innerHTML=tabelaMesHtml.join('') || '<div class="text-zinc-400 text-[11px]">Sem produção neste mês</div>';
+
+  if(chartMes) chartMes.destroy();
+  chartMes = new Chart(document.getElementById('chartMes'), {
+    type:'line',
+    data:{labels:diasMes, datasets:[{label:'Produzido', data:prodMes, borderColor:'#18181b', backgroundColor:'#18181b', tension:0.3}, {label:'Meta', data:metaMes, borderColor:'#a1a1aa', borderDash:[4,4], tension:0.3}, {label:'Defeitos', data:defMes, borderColor:'#dc2626', backgroundColor:'#dc2626', tension:0.3}]},
+    options:{responsive:true, plugins:{legend:{position:'bottom', labels:{font:{size:10}}}}, scales:{y:{beginAtZero:true}}}
+  });
+}
+
+document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
+document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+document.getElementById('selMes').addEventListener('change', e=>{ mesSel=e.target.value; render(); });
+document.getElementById('btnExportMes').addEventListener('click', ()=>{
+  const [ano,mes]=mesSel.split('-').map(Number);
+  const ultimoDia=new Date(ano,mes,0).getDate();
+  let csv="Data,Linha,Produto,OP,Produzido,Meta,Saldo,Defeitos\n";
+  for(let d=1; d<=ultimoDia; d++){
+    const dataStr=`${mesSel}-${String(d).padStart(2,'0')}`;
+    const key=`${linhaSel}_${dataStr}`;
+    const prod=producaoData[key];
+    if(!prod) continue;
+    const prodDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
+    const metaDiaVal=Object.values(prod.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
+    const defDiaVal=Object.values(prod.horas).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+(parseInt(df.qtd)||0),0),0);
+    csv+=`${dataStr},${linhaSel},${linhas[linhaSel]?.config?.codigoProduto||''},${linhas[linhaSel]?.config?.numeroOP||''},${prodDiaVal},${metaDiaVal},${prodDiaVal-metaDiaVal},${defDiaVal}\n`;
+  }
+  const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`mensal_${linhaSel}_${mesSel}.csv`; a.click();
+});
+
+onValue(ref(db,'linhas'), snap=>{ linhas=snap.val()||{}; const sel=document.getElementById('selLinha'); const cur=sel.value||linhaSel; sel.innerHTML=Object.values(linhas).map(l=>`<option value="${l.id}" ${l.id===cur?'selected':''}>${l.codigo} - ${l.config?.nomeProduto||''}</option>`).join(''); if(!linhas[linhaSel] && Object.keys(linhas).length>0) linhaSel=Object.keys(linhas)[0]; render(); });
+onValue(ref(db,'jornada'), snap=>{ render(); });
+onValue(ref(db,'producao'), snap=>{ producaoData=snap.val()||{}; render(); });
+onValue(ref(db,'qualidade'), snap=>{ qualidadeData=snap.val()||{}; render(); });
+
+render();
+</script>
+</body>
+</html>

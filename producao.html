@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRODUÇÃO - Apontamento</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>body{background:#f8f7f5} .mono{font-family:monospace}</style>
+</head>
+<body>
+<div class="bg-zinc-900 text-white sticky top-0 z-30 border-b border-zinc-800">
+  <div class="max-w-[1400px] mx-auto px-4 py-2.5 flex justify-between items-center flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 bg-white text-zinc-900 rounded-full flex items-center justify-center font-black text-[14px]">P</div>
+      <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest leading-none">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">SISTEMA ONLINE</div></div>
+      <nav class="ml-4 flex items-center gap-1 bg-zinc-800 rounded-full p-1">
+        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">CADASTRO</a>
+        <a href="producao.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-white text-zinc-900">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">ANDAMENTO</a>
+      </nav>
+    </div>
+    <div class="flex items-center gap-2">
+      <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none"></select>
+      <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white outline-none hidden md:block">
+      <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
+    </div>
+  </div>
+</div>
+
+<div id="root" class="max-w-[1000px] mx-auto p-4"></div>
+
+<!-- MODAL DEFEITO -->
+<div id="modalDefeito" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
+  <div class="bg-white rounded-[20px] max-w-[440px] w-full p-5">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="font-black text-[12px] tracking-widest">🔴 DEFEITO • <span id="modalHora" class="mono"></span></h2>
+      <button id="fecharModal" class="w-8 h-8 bg-zinc-100 rounded-full">✕</button>
+    </div>
+    <div id="modalLista" class="space-y-1 mb-3 max-h-[120px] overflow-auto bg-zinc-50 p-2 rounded-xl"></div>
+    <div class="flex justify-between items-center mb-4 bg-red-50 border border-red-200 rounded-full px-4 py-2">
+      <span class="text-[10px] font-bold text-zinc-500">TOTAL DEFEITOS NESTA HORA</span>
+      <span id="modalTotal" class="text-[20px] font-black text-red-600">0</span>
+    </div>
+    <label class="text-[10px] font-bold text-zinc-500">NOME DO DEFEITO *</label>
+    <input id="m_nome" placeholder="Ex: Risco, Amassado, Sujeira..." class="w-full border-2 border-zinc-200 rounded-full px-4 py-3 text-[13px] font-bold mt-1 outline-none focus:border-red-400">
+    <div class="flex gap-1 mt-2 mb-3 flex-wrap">
+      <button type="button" class="sugestao px-2.5 py-1 border rounded-full text-[10px] font-bold">Risco</button>
+      <button type="button" class="sugestao px-2.5 py-1 border rounded-full text-[10px] font-bold">Amassado</button>
+      <button type="button" class="sugestao px-2.5 py-1 border rounded-full text-[10px] font-bold">Sujeira</button>
+      <button type="button" class="sugestao px-2.5 py-1 border rounded-full text-[10px] font-bold">Trinca</button>
+      <button type="button" class="sugestao px-2.5 py-1 border rounded-full text-[10px] font-bold">Rebarba</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <div><label class="text-[10px] font-bold text-zinc-500">QTD *</label><div class="flex gap-1 mt-1"><button id="m_menos" type="button" class="w-10 h-10 border-2 rounded-full font-black">-</button><input id="m_qtd" type="number" value="1" min="1" class="flex-1 border-2 border-zinc-900 rounded-full text-center font-black"><button id="m_mais" type="button" class="w-10 h-10 border-2 rounded-full font-black">+</button></div></div>
+      <div><label class="text-[10px] font-bold text-zinc-500">DESCRIÇÃO</label><input id="m_desc" placeholder="Detalhe..." class="w-full border rounded-full px-3 py-2.5 text-[11px] mt-1"></div>
+    </div>
+    <button id="m_add" class="w-full bg-red-600 text-white rounded-full py-3 font-black text-[11px] tracking-widest">+ ADICIONAR NA LISTA</button>
+    <button id="m_salvar" class="w-full bg-zinc-900 text-white rounded-full py-3 font-black text-[11px] tracking-widest mt-2">✓ SALVAR E FECHAR</button>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
+  authDomain: "sistema-de-producao-d20df.firebaseapp.com",
+  databaseURL: "https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",
+  projectId: "sistema-de-producao-d20df",
+  storageBucket: "sistema-de-producao-d20df.firebasestorage.app",
+  messagingSenderId: "104285628618",
+  appId: "1:104285628618:web:73e33818c283122b9a2c33"
+};
+
+// Tenta pegar config do arquivo original se existir no localStorage
+let cfg = null;
+try{
+  const saved = localStorage.getItem('firebaseConfig');
+  if(saved) cfg = JSON.parse(saved);
+}catch(e){}
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// Jornada padrão 07-17 com almoço 12-13
+function Ks(){ return {inicio:"07:00", fim:"17:00", almocoInicio:"12:00", almocoFim:"13:00", metaHora:100}; }
+function Do(s){ const [h,m]=s.split(':').map(Number); return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`; }
+function Jo(j){
+  let t=j.inicio, f=j.fim, l=j.almocoInicio, u=j.almocoFim, meta=j.metaHora||100, res=[];
+  let [th,tm]=t.split(':').map(Number); let cur=th*60+tm;
+  let [fh,fm]=f.split(':').map(Number); let fim= fh*60+fm;
+  let [lh,lm]=l.split(':').map(Number); let alI=lh*60+lm;
+  let [uh,um]=u.split(':').map(Number); let alF=uh*60+um;
+  while(cur<fim){
+    let next = cur+60;
+    if(cur<alI && next>alI){ res.push({key:`${Do(cur/60|0?String(Math.floor(cur/60)).padStart(2,'0')+':'+String(cur%60).padStart(2,'0'):Do(cur)}-${Do(alI)}`, label:`${Do(cur)} - ${Do(alI)}`, meta: Math.round(meta*(alI-cur)/60)}); cur=alF; continue; }
+    if(cur>=alI && cur<alF){ cur=alF; continue; }
+    res.push({key:`${Do(cur)}`, label:`${Do(cur)} - ${Do(Math.min(next,fim))}`, meta});
+    cur=next;
+  }
+  // simplificado: gera horas cheias
+  let n=[]; let tt=j.inicio;
+  let [h0,m0]=tt.split(':').map(Number); let c0=h0*60+m0;
+  while(c0<fim){
+    if(c0>=alI && c0<alF){ c0=alF; continue; }
+    let k = Do(c0);
+    n.push({key:k, label:k, meta});
+    c0+=60;
+  }
+  return n;
+}
+
+let linhas=[], producaoData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
+function k(d,g){ return `${d}_${g}`; }
+function T(d,g){
+  let key=k(d,g);
+  if(producaoData[key]) return producaoData[key];
+  let linha = linhas.find(x=>x.id===d);
+  let horas={};
+  Jo(Ks()).forEach(h=>{ horas[h.key]={producao:0, defeito:0, defeitos:[], obs:"", meta:h.meta, descricaoDefeito:""}; });
+  return {liderDia: linha?.config?.liderPadrao||"", horas, paradas:[]};
+}
+function normalizar(d){
+  if(!d) return [];
+  if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
+  if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome);
+  if(d.defeito>0) return [{nome:d.defeitoNome||'Defeito', qtd:d.defeito, descricao:""}];
+  return [];
+}
+function totalHora(d){ return normalizar(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0); }
+function saveProducao(linha,data,dados){
+  producaoData[k(linha,data)]=dados;
+  Object.values(dados.horas).forEach(h=>{
+    const lista=normalizar(h);
+    if(lista.length>0){ h.defeito=lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0); h.defeitos=lista; }
+  });
+  set(ref(db,'producao/'+k(linha,data)), dados);
+  setTimeout(()=>render(),80);
+}
+
+function render(){
+  const curr=T(linhaSel,dataSel);
+  const totalProd=Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
+  const totalDef=Object.values(curr.horas).reduce((a,b)=>a+totalHora(b),0);
+  const totalMeta=Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
+  document.getElementById('selLinha').innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo}</option>`).join('');
+  document.getElementById('selData').value=dataSel;
+  
+  document.getElementById('root').innerHTML=`
+    <div class="grid grid-cols-3 gap-2 mb-4">
+      <div class="bg-white rounded-xl border p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO DIA</div><div class="text-[22px] font-black">${totalProd}</div><div class="text-[10px] text-zinc-500">Meta ${totalMeta} • Saldo ${totalProd-totalMeta}</div></div>
+      <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] text-red-700 font-bold">TOTAL DEFEITOS</div><div class="text-[22px] font-black text-red-600">${totalDef}</div><div class="text-[10px] text-zinc-500">${Object.keys(totalPorNome()).length} tipos</div></div>
+      <div class="bg-white rounded-xl border p-3"><div class="text-[10px] text-zinc-500">EFICIÊNCIA</div><div class="text-[22px] font-black">${totalMeta? (totalProd/totalMeta*100).toFixed(1):0}%</div></div>
+    </div>
+    <div class="bg-white rounded-xl border p-3">
+      <div class="flex justify-between items-center mb-3"><h3 class="font-black text-[11px] tracking-widest">APONTAMENTO POR HORA • ${linhaSel}</h3><button id="btnCSV" class="border rounded-full px-3 py-1 text-[10px] font-bold">CSV</button></div>
+      <div class="space-y-2">
+        ${Jo(Ks()).map(h=>{
+          const d=curr.horas[h.key]||{producao:0,defeitos:[],obs:"",meta:h.meta};
+          const lista=normalizar(d);
+          const tot=totalHora(d);
+          const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-1 text-[10px]"><div><span class="font-bold">${df.nome}</span> <span class="text-[9px] text-zinc-500">${df.descricao||''}</span></div><div class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span><button data-rem="${h.key}" data-idx="${idx}" class="w-5 h-5 bg-zinc-900 text-white rounded-full">×</button></div></div>`).join('');
+          return `<div class="border rounded-xl p-2 bg-zinc-50">
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-2 font-black mono text-[11px]">${h.key}</div>
+              <div class="col-span-3"><label class="text-[9px] font-bold">PRODUZIDO</label><input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-full border-2 border-zinc-900 rounded-full px-3 py-2 text-[13px] font-black text-center"></div>
+              <div class="col-span-4">
+                <div class="flex justify-between items-center bg-white rounded-full px-2 py-1 border mb-1"><span class="text-[9px] font-bold">DEFEITOS: ${tot} • ${lista.length} tipos</span><button data-open="${h.key}" class="bg-red-600 text-white rounded-full px-2 py-0.5 text-[9px] font-bold">+ ADD DEFEITO</button></div>
+                <div class="space-y-1 max-h-[70px] overflow-auto">${chips || '<span class="text-[10px] text-zinc-400">Nenhum defeito</span>'}</div>
+              </div>
+              <div class="col-span-3"><label class="text-[9px] font-bold">OBS PRODUÇÃO</label><input data-hora="${h.key}" data-field="obs" value="${d.obs||''}" placeholder="Obs..." class="w-full border rounded-full px-3 py-2 text-[11px]"></div>
+            </div>
+          </div>`
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  document.querySelectorAll('input[data-hora]').forEach(inp=>{
+    inp.addEventListener('change', e=>{
+      const hora=e.target.dataset.hora, field=e.target.dataset.field;
+      let novoHoras={...curr.horas};
+      let val= field==='obs'? e.target.value : parseInt(e.target.value)||0;
+      let upd={...novoHoras[hora], [field]:val};
+      novoHoras[hora]=upd;
+      saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
+    });
+  });
+  document.getElementById('btnCSV')?.addEventListener('click', ()=>{
+    let csv="Linha,Data,Hora,Meta,Produzido,DefeitoTotal,Defeitos,Obs\n";
+    Object.entries(curr.horas).forEach(([hora,d])=>{
+      const tot=totalHora(d);
+      const det=normalizar(d).map(x=>`${x.nome}:${x.qtd}${x.descricao?'('+x.descricao+')':''}`).join('|');
+      csv+=`${linhaSel},${dataSel},${hora},${d.meta},${d.producao},${tot},"${det}","${(d.obs||'').replace(/"/g,'')}"\n`;
+    });
+    const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download=`producao_${linhaSel}_${dataSel}.csv`; a.click();
+  });
+}
+
+function totalPorNome(){
+  const curr=T(linhaSel,dataSel);
+  const mapa={};
+  Object.values(curr.horas).forEach(h=>{
+    normalizar(h).forEach(df=>{
+      const k=df.nome.toLowerCase();
+      if(!mapa[k]) mapa[k]={nome:df.nome, qtd:0};
+      mapa[k].qtd+=parseInt(df.qtd)||0;
+    });
+  });
+  return mapa;
+}
+
+// Modal controle
+let horaModal=null;
+function abrirModal(hora){
+  horaModal=hora;
+  document.getElementById('modalHora').textContent=hora;
+  document.getElementById('m_nome').value=''; document.getElementById('m_qtd').value='1'; document.getElementById('m_desc').value='';
+  atualizarModal();
+  document.getElementById('modalDefeito').style.display='flex';
+}
+function atualizarModal(){
+  if(!horaModal) return;
+  const curr=T(linhaSel,dataSel);
+  const d=curr.horas[horaModal]||{defeitos:[]};
+  const lista=normalizar(d);
+  const tot=lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+  document.getElementById('modalTotal').textContent=tot;
+  document.getElementById('modalLista').innerHTML=lista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome} ${df.descricao?'<span class="text-[9px] text-zinc-500">('+df.descricao+')</span>':''}</span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('') || '<div class="text-[10px] text-zinc-400 text-center">Nenhum defeito nesta hora</div>';
+}
+function addModal(){
+  const nome=document.getElementById('m_nome').value.trim();
+  const qtd=parseInt(document.getElementById('m_qtd').value)||1;
+  const desc=document.getElementById('m_desc').value.trim();
+  if(!nome) return alert('Digite o nome do defeito');
+  const curr=T(linhaSel,dataSel);
+  let novoHoras={...curr.horas};
+  let atual={...(novoHoras[horaModal]||{producao:0,defeitos:[],obs:"",meta:100})};
+  let lista=normalizar(atual);
+  const idx=lista.findIndex(x=>x.nome.toLowerCase()===nome.toLowerCase() && (x.descricao||'')===(desc||''));
+  if(idx>=0) lista[idx].qtd=(parseInt(lista[idx].qtd)||0)+qtd;
+  else lista.push({id:Date.now().toString(36), nome, qtd, descricao:desc});
+  atual.defeitos=lista;
+  novoHoras[horaModal]=atual;
+  saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
+  document.getElementById('m_nome').value=''; document.getElementById('m_qtd').value='1'; document.getElementById('m_desc').value='';
+  atualizarModal();
+}
+
+document.addEventListener('click', e=>{
+  const open=e.target.closest('[data-open]');
+  if(open){ abrirModal(open.dataset.open); return; }
+  const rem=e.target.closest('[data-rem]');
+  if(rem){
+    const hora=rem.dataset.rem, idx=parseInt(rem.dataset.idx);
+    const curr=T(linhaSel,dataSel);
+    let novoHoras={...curr.horas};
+    let lista=normalizar(novoHoras[hora]);
+    lista.splice(idx,1);
+    novoHoras[hora].defeitos=lista;
+    saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
+    return;
+  }
+  if(e.target.classList.contains('sugestao')){ document.getElementById('m_nome').value=e.target.textContent; }
+  if(e.target.id==='fecharModal' || e.target.id==='modalDefeito'){ document.getElementById('modalDefeito').style.display='none'; }
+  if(e.target.id==='m_add'){ addModal(); }
+  if(e.target.id==='m_salvar'){ if(document.getElementById('m_nome').value.trim()) addModal(); document.getElementById('modalDefeito').style.display='none'; }
+  if(e.target.id==='m_mais'){ document.getElementById('m_qtd').value=(parseInt(document.getElementById('m_qtd').value)||0)+1; }
+  if(e.target.id==='m_menos'){ const v=(parseInt(document.getElementById('m_qtd').value)||1)-1; document.getElementById('m_qtd').value=v<1?1:v; }
+});
+
+document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
+document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+
+onValue(ref(db,'linhas'), snap=>{
+  if(snap.val()){ linhas=Object.values(snap.val()); if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; }
+  else { linhas=[{id:'AUT01', codigo:'AUT01', config:{nomeProduto:'Linha 01'}}]; }
+  render();
+  document.getElementById('txtStatus').textContent='ONLINE'; document.getElementById('bolinha').className='w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+});
+onValue(ref(db,'producao'), snap=>{ if(snap.val()){ producaoData=snap.val(); render(); } });
+
+render();
+</script>
+</body>
+</html>
