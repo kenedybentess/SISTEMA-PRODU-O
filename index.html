@@ -8,17 +8,22 @@
 <style>body{background:#f8f7f5} .mono{font-family:monospace}</style>
 </head>
 <body>
-<div class="bg-zinc-900 text-white sticky top-0 z-20">
-  <div class="max-w-[1000px] mx-auto px-4 py-3 flex justify-between items-center">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 bg-white text-zinc-900 rounded-full flex items-center justify-center font-black">P</div>
-      <div><div class="font-black text-[13px] tracking-widest">PRODUÇÃO</div><div class="text-[9px] text-zinc-400">APONTAMENTO POR HORA</div></div>
-      <select id="selLinha" class="ml-4 bg-zinc-800 border border-zinc-700 rounded-full px-4 py-2 text-[12px] font-bold text-white"></select>
-      <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-2 text-[12px] text-white">
+<div class="bg-zinc-900 text-white sticky top-0 z-30 border-b border-zinc-800">
+  <div class="max-w-[1400px] mx-auto px-4 py-2.5 flex justify-between items-center flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 bg-white text-zinc-900 rounded-full flex items-center justify-center font-black text-[14px]">P</div>
+      <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest leading-none">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">SISTEMA ONLINE</div></div>
+      <nav class="ml-4 flex items-center gap-1 bg-zinc-800 rounded-full p-1">
+        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">CADASTRO</a>
+        <a href="producao.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-white text-zinc-900">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-400 hover:text-white">ANDAMENTO</a>
+      </nav>
     </div>
     <div class="flex items-center gap-2">
-      <div id="statusOnline" class="bg-zinc-800 rounded-full px-3 py-1 text-[10px] font-bold flex items-center gap-2"><div id="bolinha" class="w-2 h-2 rounded-full bg-red-500"></div><span id="txtStatus">OFFLINE</span></div>
-      <a href="qualidade.html" class="bg-white text-zinc-900 rounded-full px-4 py-2 text-[10px] font-black tracking-widest">→ QUALIDADE</a>
+      <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none"></select>
+      <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white outline-none">
+      <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
     </div>
   </div>
 </div>
@@ -78,30 +83,18 @@ try{
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-// Jornada padrão 07-17 com almoço 12-13
-function Ks(){ return {inicio:"07:00", fim:"17:00", almocoInicio:"12:00", almocoFim:"13:00", metaHora:100}; }
-function Do(s){ const [h,m]=s.split(':').map(Number); return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`; }
-function Jo(j){
-  let t=j.inicio, f=j.fim, l=j.almocoInicio, u=j.almocoFim, meta=j.metaHora||100, res=[];
-  let [th,tm]=t.split(':').map(Number); let cur=th*60+tm;
-  let [fh,fm]=f.split(':').map(Number); let fim= fh*60+fm;
-  let [lh,lm]=l.split(':').map(Number); let alI=lh*60+lm;
-  let [uh,um]=u.split(':').map(Number); let alF=uh*60+um;
-  while(cur<fim){
-    let next = cur+60;
-    if(cur<alI && next>alI){ res.push({key:`${Do(cur/60|0?String(Math.floor(cur/60)).padStart(2,'0')+':'+String(cur%60).padStart(2,'0'):Do(cur)}-${Do(alI)}`, label:`${Do(cur)} - ${Do(alI)}`, meta: Math.round(meta*(alI-cur)/60)}); cur=alF; continue; }
-    if(cur>=alI && cur<alF){ cur=alF; continue; }
-    res.push({key:`${Do(cur)}`, label:`${Do(cur)} - ${Do(Math.min(next,fim))}`, meta});
-    cur=next;
-  }
-  // simplificado: gera horas cheias
-  let n=[]; let tt=j.inicio;
-  let [h0,m0]=tt.split(':').map(Number); let c0=h0*60+m0;
-  while(c0<fim){
-    if(c0>=alI && c0<alF){ c0=alF; continue; }
-    let k = Do(c0);
-    n.push({key:k, label:k, meta});
-    c0+=60;
+function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
+function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
+function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
+function Jo(e){ 
+  let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim);
+  let metaBase = e.metaHora || 100;
+  while(t<r){
+    if(t>=l && t<u){ t=u; continue; }
+    let i=t+60;
+    if(t<l && i>l){ let dur=l-t; n.push({key:Do(t)+'-'+Do(l), label:Do(t)+' - '+Do(l)+' ('+dur+'m)', inicio:t, fim:l, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t=u; continue; }
+    if(t===u && (u%60)!==0){ let proximaHoraCheia=Math.ceil(t/60)*60; let dur=Math.min(proximaHoraCheia,r)-t; if(dur>0){ n.push({key:Do(t)+'-'+Do(t+dur), label:Do(t)+' - '+Do(t+dur)+' ('+dur+'m)', inicio:t, fim:t+dur, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t+=dur; continue; } }
+    let fimReal=Math.min(i,r); if(fimReal>l && t<l){ fimReal=l; } let dur=fimReal-t; if(dur<=0){ t=i; continue; } let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60); n.push({key:Do(t)+(dur!==60?'-'+Do(fimReal):''), label:Do(t)+' - '+Do(fimReal)+(dur!==60?' ('+dur+'m)':''), inicio:t, fim:fimReal, duracao:dur, meta:metaProp, parcial:dur!==60}); t=fimReal; if(t===l) t=u;
   }
   return n;
 }
