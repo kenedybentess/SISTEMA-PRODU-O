@@ -215,42 +215,30 @@ function render(){
       </div>
     </div>
   
-    <!-- MODAL GERENCIAR LINHAS -->
     <div id="modalLinhas" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div class="bg-white rounded-[20px] max-w-[600px] w-full max-h-[90vh] overflow-auto p-6">
         <div class="flex justify-between items-center mb-4">
-          <h2 class="font-bold text-[14px] tracking-widest">GERENCIAR LINHAS DE PRODUÇÃO</h2>
-          <button id="fecharModal" class="w-8 h-8 rounded-full bg-zinc-100">✕</button>
+          <h2 class="font-bold text-[14px] tracking-widest">GERENCIAR LINHAS</h2>
+          <button id="fecharModal" class="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center">✕</button>
         </div>
-        <div class="space-y-3 mb-4" id="listaLinhasEdit">
-          ${linhas.map(l=>`
-            <div class="border border-zinc-200 rounded-xl p-3 flex justify-between items-center gap-2">
-              <div class="flex-1">
-                <div class="font-bold mono text-[12px]">${l.codigo} - ${l.config.nomeProduto}</div>
-                <div class="text-[11px] text-zinc-500">${l.config.codigoProduto} | OP ${l.config.numeroOP} | Qtd ${l.config.quantidadeOP} | ${l.config.cliente}</div>
-              </div>
-              <div class="flex gap-1">
-                <button data-edit="${l.id}" class="editLinha border rounded-full px-3 py-1 text-[10px] font-bold">EDITAR</button>
-                <button data-del="${l.id}" class="delLinha bg-red-50 text-red-600 border border-red-200 rounded-full px-3 py-1 text-[10px] font-bold">EXCLUIR</button>
-              </div>
-            </div>
-          `).join('')}
+        <div class="space-y-2 mb-4" id="listaLinhasEdit">
+          ${linhas.map(l=>`<div class="border rounded-xl p-3 flex justify-between items-center gap-2"><div class="flex-1"><div class="font-bold mono text-[12px]">${"${l.codigo}"} - ${"${l.config.nomeProduto}"}</div><div class="text-[11px] text-zinc-500">${"${l.config.codigoProduto}"} | OP ${"${l.config.numeroOP}"} | ${"${l.config.quantidadeOP}"} un | ${"${l.config.cliente}"}</div></div><div class="flex gap-1"><button data-edit="${"${l.id}"}" class="editLinha border rounded-full px-3 py-1 text-[10px] font-bold">EDITAR</button><button data-del="${"${l.id}"}" class="delLinha bg-red-50 text-red-600 border border-red-200 rounded-full px-3 py-1 text-[10px] font-bold">EXCLUIR</button></div></div>`).join('')}
         </div>
         <div class="border-t pt-4">
           <h3 class="font-bold text-[11px] tracking-widest mb-2" id="formTitulo">NOVA LINHA</h3>
           <div class="grid grid-cols-2 gap-2">
-            <input id="f_codigo" placeholder="Código (AUT12)" class="border rounded-full px-3 py-2 text-[12px] mono">
+            <input id="f_codigo" placeholder="Código AUT12" class="border rounded-full px-3 py-2 text-[12px] mono">
             <input id="f_produto" placeholder="Nome Produto" class="border rounded-full px-3 py-2 text-[12px]">
-            <input id="f_codigoProd" placeholder="Código Produto PRD-1012" class="border rounded-full px-3 py-2 text-[12px]">
-            <input id="f_op" placeholder="Número OP" class="border rounded-full px-3 py-2 text-[12px]">
-            <input id="f_qtd" type="number" placeholder="Quantidade OP" class="border rounded-full px-3 py-2 text-[12px]">
+            <input id="f_codigoProd" placeholder="Código PRD-1012" class="border rounded-full px-3 py-2 text-[12px]">
+            <input id="f_op" placeholder="Nº OP" class="border rounded-full px-3 py-2 text-[12px]">
+            <input id="f_qtd" type="number" placeholder="Qtd OP" class="border rounded-full px-3 py-2 text-[12px]">
             <input id="f_cliente" placeholder="Cliente" class="border rounded-full px-3 py-2 text-[12px]">
-            <input id="f_lider" placeholder="Líder Padrão" class="border rounded-full px-3 py-2 text-[12px]">
+            <input id="f_lider" placeholder="Líder" class="border rounded-full px-3 py-2 text-[12px]">
             <select id="f_turno" class="border rounded-full px-3 py-2 text-[12px]"><option>1º Turno</option><option>2º Turno</option><option>3º Turno</option></select>
           </div>
           <div class="flex gap-2 mt-3">
-            <button id="salvarLinha" class="flex-1 bg-zinc-900 text-white rounded-full py-2 text-[11px] font-bold tracking-widest">SALVAR LINHA</button>
-            <button id="cancelarEdicao" class="border rounded-full px-4 py-2 text-[11px] font-bold">CANCELAR</button>
+            <button id="salvarLinha" class="flex-1 bg-zinc-900 text-white rounded-full py-2 text-[11px] font-bold">SALVAR LINHA</button>
+            <button id="cancelarEdicao" class="border rounded-full px-4 py-2 text-[11px] font-bold">LIMPAR</button>
           </div>
         </div>
       </div>
@@ -259,7 +247,80 @@ function render(){
   </div>
   `;
 
+  
+  // DELEGAÇÃO GLOBAL PARA MODAL FUNCIONAR
+  document.addEventListener('click', (e)=>{
+    if(e.target.id==='btnGerenciarLinhas' || e.target.closest('#btnGerenciarLinhas')){
+      document.getElementById('modalLinhas')?.classList.remove('hidden');
+    }
+    if(e.target.id==='fecharModal' || e.target.closest('#fecharModal')){
+      document.getElementById('modalLinhas')?.classList.add('hidden');
+    }
+    if(e.target.classList.contains('editLinha')){
+      const id = e.target.dataset.edit;
+      const linha = linhas.find(l=>l.id===id);
+      if(!linha) return;
+      window.editandoId = id;
+      document.getElementById('f_codigo').value = linha.codigo;
+      document.getElementById('f_produto').value = linha.config.nomeProduto;
+      document.getElementById('f_codigoProd').value = linha.config.codigoProduto;
+      document.getElementById('f_op').value = linha.config.numeroOP;
+      document.getElementById('f_qtd').value = linha.config.quantidadeOP;
+      document.getElementById('f_cliente').value = linha.config.cliente;
+      document.getElementById('f_lider').value = linha.config.liderPadrao;
+      document.getElementById('f_turno').value = linha.config.turno;
+      document.getElementById('formTitulo').textContent = 'EDITAR LINHA ' + id;
+    }
+    if(e.target.classList.contains('delLinha')){
+      if(!confirm('Excluir linha '+e.target.dataset.del+'?')) return;
+      const id = e.target.dataset.del;
+      set(ref(db, `linhas/${id}`), null).then(()=>{ alert('Linha excluída'); });
+    }
+    if(e.target.id==='cancelarEdicao'){
+      window.editandoId=null;
+      document.getElementById('formTitulo').textContent='NOVA LINHA';
+      ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+    }
+    if(e.target.id==='salvarLinha'){
+      const codigo = document.getElementById('f_codigo').value.trim() || `AUT${String(linhas.length+1).padStart(2,'0')}`;
+      const nome = document.getElementById('f_produto').value.trim() || `Conjunto Montado ${linhas.length+1}`;
+      const codProd = document.getElementById('f_codigoProd').value.trim() || `PRD-${1000+linhas.length+1}`;
+      const op = document.getElementById('f_op').value.trim() || `OP-2026${String(linhas.length+1).padStart(4,'0')}`;
+      const qtd = parseInt(document.getElementById('f_qtd').value)||5000;
+      const cliente = document.getElementById('f_cliente').value.trim() || 'Cliente Novo';
+      const lider = document.getElementById('f_lider').value.trim() || 'Líder';
+      const turno = document.getElementById('f_turno').value;
+      const id = window.editandoId || codigo;
+      const novaLinha = {
+        id: id,
+        codigo: codigo,
+        config: {
+          codigoProduto: codProd,
+          nomeProduto: nome,
+          numeroOP: op,
+          quantidadeOP: qtd,
+          dataEntrega: new Date().toISOString().slice(0,10),
+          cliente: cliente,
+          liderPadrao: lider,
+          turno: turno,
+          ativa: true
+        }
+      };
+      set(ref(db, `linhas/${id}`), novaLinha).then(()=>{
+        alert(window.editandoId ? 'Linha atualizada!' : 'Linha criada! '+id);
+        window.editandoId=null;
+        document.getElementById('modalLinhas')?.classList.add('hidden');
+        ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+      });
+    }
+  });
+
+  // Listeners específicos que precisam de change
   document.getElementById('selLinha')?.addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
+  document.getElementById('selData')?.addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+
+  /* old removed */
+  document.getElementById('selLinha_old')?.addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
   document.getElementById('selData')?.addEventListener('change', e=>{ dataSel=e.target.value; render(); });
   document.getElementById('btnDiario')?.addEventListener('click', ()=>{ modo='DIÁRIO'; render(); });
   document.getElementById('btnMensal')?.addEventListener('click', ()=>{ modo='MENSAL'; render(); });
@@ -289,82 +350,6 @@ function render(){
     });
   });
 }
-
-
-  document.getElementById('btnGerenciarLinhas')?.addEventListener('click', ()=>{ document.getElementById('modalLinhas').classList.remove('hidden'); });
-  document.getElementById('fecharModal')?.addEventListener('click', ()=>{ document.getElementById('modalLinhas').classList.add('hidden'); });
-  
-  let editandoId = null;
-  document.querySelectorAll('.editLinha').forEach(btn=>{
-    btn.addEventListener('click', e=>{
-      const id = e.target.dataset.edit;
-      const linha = linhas.find(l=>l.id===id);
-      if(!linha) return;
-      editandoId = id;
-      document.getElementById('f_codigo').value = linha.codigo;
-      document.getElementById('f_produto').value = linha.config.nomeProduto;
-      document.getElementById('f_codigoProd').value = linha.config.codigoProduto;
-      document.getElementById('f_op').value = linha.config.numeroOP;
-      document.getElementById('f_qtd').value = linha.config.quantidadeOP;
-      document.getElementById('f_cliente').value = linha.config.cliente;
-      document.getElementById('f_lider').value = linha.config.liderPadrao;
-      document.getElementById('f_turno').value = linha.config.turno;
-      document.getElementById('formTitulo').textContent = 'EDITAR LINHA ' + id;
-    });
-  });
-  
-  document.querySelectorAll('.delLinha').forEach(btn=>{
-    btn.addEventListener('click', e=>{
-      if(!confirm('Excluir linha?')) return;
-      const id = e.target.dataset.del;
-      import('https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js').then(({ref, remove})=>{});
-      set(ref(db, `linhas/${id}`), null).then(()=>{ 
-        // também remove produção dessa linha
-        // mantem histórico mas remove linha
-        alert('Linha excluída');
-      });
-    });
-  });
-  
-  document.getElementById('cancelarEdicao')?.addEventListener('click', ()=>{
-    editandoId=null;
-    document.getElementById('formTitulo').textContent='NOVA LINHA';
-    ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{ document.getElementById(id).value=''; });
-  });
-  
-  document.getElementById('salvarLinha')?.addEventListener('click', ()=>{
-    const codigo = document.getElementById('f_codigo').value.trim() || `AUT${String(linhas.length+1).padStart(2,'0')}`;
-    const nome = document.getElementById('f_produto').value.trim() || `Conjunto Montado ${linhas.length+1}`;
-    const codProd = document.getElementById('f_codigoProd').value.trim() || `PRD-${1000+linhas.length+1}`;
-    const op = document.getElementById('f_op').value.trim() || `OP-2026${String(linhas.length+1).padStart(4,'0')}`;
-    const qtd = parseInt(document.getElementById('f_qtd').value)||5000;
-    const cliente = document.getElementById('f_cliente').value.trim() || 'Cliente Novo';
-    const lider = document.getElementById('f_lider').value.trim() || 'Líder';
-    const turno = document.getElementById('f_turno').value;
-    
-    const id = editandoId || codigo;
-    const novaLinha = {
-      id: id,
-      codigo: codigo,
-      config: {
-        codigoProduto: codProd,
-        nomeProduto: nome,
-        numeroOP: op,
-        quantidadeOP: qtd,
-        dataEntrega: new Date().toISOString().slice(0,10),
-        cliente: cliente,
-        liderPadrao: lider,
-        turno: turno,
-        ativa: true
-      }
-    };
-    
-    set(ref(db, `linhas/${id}`), novaLinha).then(()=>{
-      alert(id===codigo && !editandoId ? 'Linha criada!' : 'Linha atualizada!');
-      editandoId=null;
-      document.getElementById('modalLinhas').classList.add('hidden');
-    });
-  });
 
 render();
 log('App iniciado - tentando conectar no Firebase...');
