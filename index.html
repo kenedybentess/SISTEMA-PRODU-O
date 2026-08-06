@@ -113,7 +113,19 @@ function Jo(e){ let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=S
 
 let linhas = [];
 let jornada = Ks();
-function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
+function getJornadaLinha(linha){ 
+  try{ 
+    let j = linha?.config?.jornada || linha?.jornada || jornada;
+    // Garante metaHora sempre número
+    j.metaHora = parseInt(j.metaHora)||100;
+    return j;
+  }catch(e){ return jornada; } 
+}
+function calcularMetaProporcional(duracaoMin, metaHora){
+  if(!duracaoMin || !metaHora) return metaHora||100;
+  if(duracaoMin===60) return metaHora;
+  return Math.round(metaHora * duracaoMin / 60);
+}
 let producaoData = {};
 let linhaSel = "AUT01";
 let dataSel = new Date().toISOString().slice(0,10);
@@ -128,7 +140,7 @@ function T(d,g){
   let jorn = getJornadaLinha(linha);
   let horas = {};
   Jo(jorn).forEach(h=>{
-    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:jorn.metaHora}
+    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:h.meta||jorn.metaHora||100}
   });
   return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
@@ -227,19 +239,35 @@ function render(){
     inp.addEventListener('change', (e)=>{
       const hora = e.target.dataset.hora;
       const field = e.target.dataset.field;
+      // BLINDAGEM: pega hora atual com defaults
+      let baseHora = curr.horas[hora] || {producao:0, defeito:0, aprovada:0, obs:"", meta:100};
       let novoHoras = {...curr.horas};
-      let val = field==='obs'? e.target.value : parseInt(e.target.value)||0;
-      let updated = {...novoHoras[hora], [field]: val};
-      // Calcula aprovada automaticamente = produzida - defeito
+      let val = field==='obs'? e.target.value : (parseInt(e.target.value)||0);
+      let updated = {
+        producao: parseInt(baseHora.producao)||0,
+        defeito: parseInt(baseHora.defeito)||0,
+        aprovada: parseInt(baseHora.aprovada)||0,
+        obs: baseHora.obs||"",
+        meta: parseInt(baseHora.meta)||100,
+        ...baseHora,
+        [field]: val
+      };
+      // Garante números
+      updated.producao = parseInt(updated.producao)||0;
+      updated.defeito = parseInt(updated.defeito)||0;
+      updated.meta = parseInt(updated.meta)||100;
+      // CALCULO APROVADA = PRODUZIDA - DEFEITO
       if(field==='producao' || field==='defeito'){
-        updated.aprovada = Math.max(0, (field==='producao'? val : updated.producao) - (field==='defeito'? val : updated.defeito));
-        // Atualiza input aprovada na tela se existir
+        updated.aprovada = Math.max(0, updated.producao - updated.defeito);
         const aprovInput = document.querySelector(`input[data-hora="${hora}"][data-field="aprovada"]`);
         if(aprovInput) aprovInput.value = updated.aprovada;
       }
+      // CALCULO APROVADA TAMBEM QUANDO EDITA APROVADA MANUALMENTE, NÃO RECALCULA
       novoHoras[hora] = updated;
-      let novo = {...curr, horas: novoHoras};
+      let novo = {...curr, horas: novoHoras, paradas: curr.paradas||[]};
       saveProducao(linhaSel, dataSel, novo);
+      // Atualiza totais na hora (saldo, eficiência)
+      setTimeout(()=>{ try{ render(); }catch(e){} }, 300);
     });
   });
   document.getElementById('liderInput')?.addEventListener('change', e=>{
