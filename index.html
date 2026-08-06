@@ -14,12 +14,12 @@
       <div class="w-8 h-8 bg-zinc-900 text-white rounded-full flex items-center justify-center font-bold">P</div>
       <div><div class="font-bold text-[12px]">PRODUÇÃO</div><div class="text-[9px] text-zinc-500">INDUSTRIAL CLEAN</div></div>
       <button id="btnLinhasFixo" style="background:#18181b;color:white;border-radius:9999px;padding:6px 12px;font-size:11px;font-weight:bold;letter-spacing:1px;">+ LINHAS</button>
-      <select id="selLinha" class="border rounded-full px-3 py-1.5 text-[12px] font-bold"></select>
-      <input type="date" id="selData" class="border rounded-full px-3 py-1.5 text-[12px]">
+      <select id="selLinha" class="border rounded-full px-3 py-2.5 text-[12px] font-bold"></select>
+      <input type="date" id="selData" class="border rounded-full px-3 py-2.5 text-[12px]">
     </div>
     <div class="flex items-center gap-2">
       <div id="statusOnline" class="border rounded-full px-3 py-1 text-[11px] font-bold flex items-center gap-2"><div id="bolinha" class="w-2 h-2 rounded-full bg-red-500"></div><span id="txtStatus">OFFLINE</span></div>
-      <button id="btnCSV" class="border border-zinc-900 rounded-full px-4 py-1.5 text-[11px] font-bold">EXPORTAR CSV</button>
+      <button id="btnCSV" class="border border-zinc-900 rounded-full px-4 py-2.5 text-[11px] font-bold">EXPORTAR CSV</button>
     </div>
   </div>
 </div>
@@ -91,7 +91,7 @@ function T(d,g){
   let linha = linhas.find(x=>x.id===d);
   let horas = {};
   Jo(jornada).forEach(h=>{
-    horas[h.key] = {producao:0, defeito:0, obs:"", meta:jornada.metaHora}
+    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:jornada.metaHora}
   });
   return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
@@ -104,6 +104,8 @@ function render(){
   const curr = T(linhaSel, dataSel);
   const horasList = Jo(jornada);
   const totalProd = Object.values(curr.horas).reduce((a,b)=>a+b.producao,0);
+  const totalAprov = Object.values(curr.horas).reduce((a,b)=>a+(b.aprovada!==undefined? b.aprovada : Math.max(0,b.producao-b.defeito)),0);
+  const totalDef = Object.values(curr.horas).reduce((a,b)=>a+b.defeito,0);
   const totalMeta = Object.values(curr.horas).reduce((a,b)=>a+b.meta,0);
   const saldo = totalProd-totalMeta;
   const efi = totalMeta? (totalProd/totalMeta*100):0;
@@ -132,26 +134,49 @@ function render(){
   `).join('') || '<div class="text-[12px] text-zinc-400">Nenhuma linha ainda. Crie a primeira abaixo.</div>';
 
   document.getElementById('root').innerHTML = `
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">PROD DIA</div><div class="text-[20px] font-bold">${totalProd}</div></div>
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">META DIA</div><div class="text-[20px] font-bold">${totalMeta}</div><div class="text-[11px] ${saldo>=0?'text-emerald-600':'text-red-600'}">saldo ${saldo}</div></div>
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">EFICIÊNCIA</div><div class="text-[20px] font-bold">${efi.toFixed(1)}%</div></div>
       <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">LÍDER</div><div class="text-[14px] font-bold"><input id="liderInput" value="${curr.liderDia}" class="w-full border-b outline-none"></div></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-[20px] p-4"><div class="text-[10px] text-emerald-700 font-bold tracking-widest">APROVADA QUALIDADE</div><div class="text-[20px] font-bold text-emerald-700">${totalAprov}</div><div class="text-[11px] text-emerald-600">${totalProd? (totalAprov/totalProd*100).toFixed(1):0}% aprovação • ${totalDef} defeito</div></div>
     </div>
     <div class="bg-white rounded-[20px] border p-4">
       <h3 class="font-bold text-[11px] text-zinc-500 mb-3">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel}</h3>
+      <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-2 mb-3 grid grid-cols-12 gap-2 text-[10px] font-bold tracking-widest text-zinc-500">
+        <div class="col-span-1">HORA</div>
+        <div class="col-span-5">PROGRESSO</div>
+        <div class="col-span-1 text-center">META</div>
+        <div class="col-span-1 text-center">PRODUZIDA</div>
+        <div class="col-span-1 text-center">DEFEITO</div>
+        <div class="col-span-1 text-center">APROVADA</div>
+        <div class="col-span-2 text-center">OBS / QUALIDADE</div>
+      </div>
       <div class="space-y-2">
         ${horasList.map(h=>{
-          const d = curr.horas[h.key] || {producao:0,defeito:0,obs:"",meta:100};
+          const d = curr.horas[h.key] || {producao:0,defeito:0,aprovada:0,obs:"",meta:100};
           const pct = d.meta? Math.min(100, d.producao/d.meta*100):0;
-          return `<div class="flex items-center gap-2 border border-zinc-100 rounded-xl p-2">
-            <div class="w-[70px] text-[11px] mono font-bold">${h.key}</div>
-            <div class="flex-1 h-7 bg-zinc-100 rounded-full relative overflow-hidden"><div class="h-full bg-zinc-900 rounded-full" style="width:${pct}%"></div><div class="absolute inset-0 flex items-center px-3 text-[10px] text-white mix-blend-difference font-bold">${d.producao}/${d.meta}</div></div>
-            <input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-[60px] border rounded-full px-2 py-1 text-[11px] text-center">
-            <input data-hora="${h.key}" data-field="defeito" type="number" value="${d.defeito}" class="w-[50px] border rounded-full px-2 py-1 text-[11px] text-center">
-            <input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="obs" class="w-[80px] border rounded-full px-2 py-1 text-[11px]">
+          const saldo = d.producao - d.meta;
+          const aprovada = d.aprovada !== undefined ? d.aprovada : Math.max(0, d.producao - d.defeito);
+          return `<div class="grid grid-cols-12 gap-2 items-center border border-zinc-100 rounded-xl p-2 hover:border-zinc-300 bg-white">
+            <div class="col-span-1 text-[14px] mono font-bold">${h.key}</div>
+            <div class="col-span-5 relative h-9 bg-zinc-100 rounded-full overflow-hidden">
+              <div class="absolute h-full bg-zinc-900 rounded-full transition-all" style="width:${pct}%"></div>
+              <div class="absolute inset-0 flex items-center justify-between px-3 text-[10px] font-bold"><span class="text-white mix-blend-difference">${d.producao}/${d.meta}</span><span class="${saldo>=0?'text-emerald-600':'text-red-600'} bg-white/90 px-1.5 rounded-full">${saldo>0?'+'+saldo:saldo}</span></div>
+            </div>
+            <div class="col-span-1"><input data-hora="${h.key}" data-field="meta" type="number" value="${d.meta}" class="w-full border border-zinc-200 rounded-full px-2 py-2.5 text-[14px] mono text-center font-bold bg-zinc-50 focus:bg-white focus:border-zinc-900 outline-none"></div>
+            <div class="col-span-1"><input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-2.5 text-[14px] mono text-center font-bold focus:outline-none"></div>
+            <div class="col-span-1"><input data-hora="${h.key}" data-field="defeito" type="number" value="${d.defeito}" class="w-full border border-red-200 bg-red-50 rounded-full px-2 py-2.5 text-[14px] mono text-center font-bold text-red-600 focus:outline-none focus:border-red-400"></div>
+            <div class="col-span-1"><input data-hora="${h.key}" data-field="aprovada" type="number" value="${aprovada}" class="w-full border border-emerald-200 bg-emerald-50 rounded-full px-2 py-2.5 text-[14px] mono text-center font-bold text-emerald-700 focus:outline-none focus:border-emerald-400"></div>
+            <div class="col-span-2"><input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="Obs qualidade..." class="w-full border border-zinc-200 rounded-full px-3 py-2 text-[14px] focus:outline-none focus:border-zinc-900"></div>
           </div>`
         }).join('')}
+      </div>
+      <div class="mt-3 flex gap-2 text-[10px] text-zinc-500">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-zinc-900 rounded-full"></span>META HORA</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-zinc-900 rounded-full border-2 border-zinc-900"></span>PRODUZIDA</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-red-50 border border-red-200 rounded-full"></span>DEFEITO</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 bg-emerald-50 border border-emerald-200 rounded-full"></span>APROVADA QUALIDADE</span>
       </div>
     </div>
   `;
@@ -161,7 +186,16 @@ function render(){
       const hora = e.target.dataset.hora;
       const field = e.target.dataset.field;
       let novoHoras = {...curr.horas};
-      novoHoras[hora] = {...novoHoras[hora], [field]: field==='obs'? e.target.value : parseInt(e.target.value)||0 };
+      let val = field==='obs'? e.target.value : parseInt(e.target.value)||0;
+      let updated = {...novoHoras[hora], [field]: val};
+      // Calcula aprovada automaticamente = produzida - defeito
+      if(field==='producao' || field==='defeito'){
+        updated.aprovada = Math.max(0, (field==='producao'? val : updated.producao) - (field==='defeito'? val : updated.defeito));
+        // Atualiza input aprovada na tela se existir
+        const aprovInput = document.querySelector(`input[data-hora="${hora}"][data-field="aprovada"]`);
+        if(aprovInput) aprovInput.value = updated.aprovada;
+      }
+      novoHoras[hora] = updated;
       let novo = {...curr, horas: novoHoras};
       saveProducao(linhaSel, dataSel, novo);
     });
