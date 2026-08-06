@@ -248,6 +248,94 @@ function render(){
   });
 }
 
+
+// FIX PERMANENTE BOTÃO + LINHAS - evento global delegado
+window.editandoId = null;
+document.addEventListener('click', (e)=>{
+  const btnLinhas = e.target.closest('#btnGerenciarLinhas');
+  if(btnLinhas){
+    e.preventDefault();
+    const modal = document.getElementById('modalLinhas');
+    if(modal){ modal.classList.remove('hidden'); console.log('Modal aberto'); }
+    return;
+  }
+  const fechar = e.target.closest('#fecharModal');
+  if(fechar){
+    document.getElementById('modalLinhas')?.classList.add('hidden');
+    return;
+  }
+  if(e.target.classList.contains('editLinha')){
+    const id = e.target.dataset.edit;
+    const linha = linhas.find(l=>l.id===id);
+    if(!linha) return;
+    window.editandoId = id;
+    document.getElementById('f_codigo').value = linha.codigo;
+    document.getElementById('f_produto').value = linha.config.nomeProduto;
+    document.getElementById('f_codigoProd').value = linha.config.codigoProduto;
+    document.getElementById('f_op').value = linha.config.numeroOP;
+    document.getElementById('f_qtd').value = linha.config.quantidadeOP;
+    document.getElementById('f_cliente').value = linha.config.cliente;
+    document.getElementById('f_lider').value = linha.config.liderPadrao;
+    document.getElementById('f_turno').value = linha.config.turno;
+    const titulo = document.getElementById('formTitulo');
+    if(titulo) titulo.textContent = 'EDITAR LINHA ' + id;
+  }
+  if(e.target.classList.contains('delLinha')){
+    if(!confirm('Excluir linha '+e.target.dataset.del+'?')) return;
+    const id = e.target.dataset.del;
+    set(ref(db, 'linhas/'+id), null).then(()=>{ alert('Linha '+id+' excluída!'); });
+  }
+  if(e.target.id==='salvarLinha'){
+    const codigoEl = document.getElementById('f_codigo');
+    const codigo = codigoEl.value.trim() || 'AUT'+String(linhas.length+1).padStart(2,'0');
+    const nome = document.getElementById('f_produto').value.trim() || 'Conjunto Montado '+(linhas.length+1);
+    const codProd = document.getElementById('f_codigoProd').value.trim() || 'PRD-'+(1000+linhas.length+1);
+    const op = document.getElementById('f_op').value.trim() || 'OP-2026'+String(linhas.length+1).padStart(4,'0');
+    const qtd = parseInt(document.getElementById('f_qtd').value)||5000;
+    const cliente = document.getElementById('f_cliente').value.trim() || 'Cliente Novo';
+    const lider = document.getElementById('f_lider').value.trim() || 'Líder';
+    const turno = document.getElementById('f_turno').value;
+    const id = window.editandoId || codigo;
+    const novaLinha = {
+      id: id,
+      codigo: codigo,
+      config: {
+        codigoProduto: codProd,
+        nomeProduto: nome,
+        numeroOP: op,
+        quantidadeOP: qtd,
+        dataEntrega: new Date().toISOString().slice(0,10),
+        cliente: cliente,
+        liderPadrao: lider,
+        turno: turno,
+        ativa: true
+      }
+    };
+    set(ref(db, 'linhas/'+id), novaLinha).then(()=>{
+      alert(window.editandoId ? 'Linha atualizada!' : 'Linha criada! '+id);
+      window.editandoId=null;
+      document.getElementById('modalLinhas')?.classList.add('hidden');
+      ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{
+        const el=document.getElementById(id); if(el) el.value='';
+      });
+      const t=document.getElementById('formTitulo'); if(t) t.textContent='NOVA LINHA';
+    }).catch(err=>{ alert('Erro: '+err.message); });
+  }
+  if(e.target.id==='cancelarEdicao'){
+    window.editandoId=null;
+    ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{
+      const el=document.getElementById(id); if(el) el.value='';
+    });
+    const t=document.getElementById('formTitulo'); if(t) t.textContent='NOVA LINHA';
+  }
+});
+
+// Fecha modal clicando fora
+document.addEventListener('click', (e)=>{
+  const modal = document.getElementById('modalLinhas');
+  if(modal && e.target===modal){ modal.classList.add('hidden'); }
+});
+
 render();
 log('App iniciado - tentando conectar no Firebase...');
 </script>
