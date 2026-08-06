@@ -109,7 +109,48 @@ const db = getDatabase(app);
 function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
 function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
 function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
-function Jo(e){ let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim); while(t<r){ let i=t+60; if(i<=l||t>=u){ n.push({key:Do(t),label:Do(t)+' - '+Do(Math.min(i,r))})} if(t===l) t=u; else t=i } return n }
+function Jo(e){ 
+  let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim);
+  let metaBase = e.metaHora || 100;
+  while(t<r){
+    // Se está dentro do almoço, pula pro fim do almoço
+    if(t>=l && t<u){ t=u; continue; }
+    let i=t+60;
+    // Se o intervalo cruza início do almoço
+    if(t<l && i>l){
+      // Gera parcial até o almoço
+      let dur = l - t;
+      let metaProp = Math.round(metaBase * dur / 60);
+      n.push({key:Do(t)+'-'+Do(l), label:Do(t)+' - '+Do(l)+' ('+dur+'m)', inicio:t, fim:l, duracao:dur, meta:metaProp, parcial:true});
+      t=u; // pula almoço
+      continue;
+    }
+    // Se está após almoço mas o almoço terminou no meio de uma hora anterior, precisamos gerar a volta parcial
+    // Na verdade após pular, t já é u, que pode ser 12:30, então i = 13:30 que ultrapassa a próxima hora cheia
+    // Para gerar 12:30-13:00 parcial, verificamos se u não é hora cheia
+    if(t===u && (u%60)!==0){
+      let proximaHoraCheia = Math.ceil(t/60)*60;
+      let dur = Math.min(proximaHoraCheia, r) - t;
+      if(dur>0){
+        let metaProp = Math.round(metaBase * dur / 60);
+        n.push({key:Do(t)+'-'+Do(t+dur), label:Do(t)+' - '+Do(t+dur)+' ('+dur+'m)', inicio:t, fim:t+dur, duracao:dur, meta:metaProp, parcial:true});
+        t+=dur;
+        continue;
+      }
+    }
+    // Caso normal, hora cheia
+    let fimReal = Math.min(i, r);
+    // Se fimReal entra no almoço, ajusta
+    if(fimReal>l && t<l){ fimReal = l; }
+    let dur = fimReal - t;
+    if(dur<=0){ t=i; continue; }
+    let metaProp = dur===60 ? metaBase : Math.round(metaBase * dur / 60);
+    n.push({key:Do(t)+(dur!==60?'-'+Do(fimReal):''), label:Do(t)+' - '+Do(fimReal)+(dur!==60?' ('+dur+'m)':''), inicio:t, fim:fimReal, duracao:dur, meta:metaProp, parcial:dur!==60});
+    t=fimReal;
+    if(t===l) t=u;
+  }
+  return n; 
+}
 
 let linhas = [];
 let jornada = Ks();
@@ -128,7 +169,7 @@ function T(d,g){
   let jorn = getJornadaLinha(linha);
   let horas = {};
   Jo(jorn).forEach(h=>{
-    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:jorn.metaHora}
+    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:h.meta}
   });
   return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
@@ -196,8 +237,10 @@ function render(){
       </div>
       <div class="space-y-2">
         ${horasList.map(h=>{
-          const d = curr.horas[h.key] || {producao:0,defeito:0,aprovada:0,obs:"",meta:100};
+          const d = curr.horas[h.key] || {producao:0,defeito:0,aprovada:0,obs:"",meta:h.meta};
+          if(h.parcial && d.meta===100 && h.meta!==100){ d.meta = h.meta; }
           const pct = d.meta? Math.min(100, d.producao/d.meta*100):0;
+          const isParcial = h.duracao && h.duracao!==60;
           const saldo = d.producao - d.meta;
           const aprovada = d.aprovada !== undefined ? d.aprovada : Math.max(0, d.producao - d.defeito);
           return `<div class="grid grid-cols-12 gap-2 items-center border border-zinc-100 rounded-xl p-2 hover:border-zinc-300 bg-white">
