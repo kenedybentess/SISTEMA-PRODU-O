@@ -3,19 +3,60 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PRODUÇÃO INDUSTRIAL CLEAN - ONLINE</title>
+<title>PRODUÇÃO ONLINE</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-body{font-family:'Inter',sans-serif;background:#f8f7f5}
-.mono{font-family:'JetBrains Mono',monospace}
-</style>
+<style>body{background:#f8f7f5} .mono{font-family:monospace}</style>
 </head>
 <body>
-<div id="root"></div>
+<div class="bg-white border-b sticky top-0 z-20">
+  <div class="max-w-[1600px] mx-auto px-4 py-3 flex justify-between items-center flex-wrap gap-2">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 bg-zinc-900 text-white rounded-full flex items-center justify-center font-bold">P</div>
+      <div><div class="font-bold text-[12px]">PRODUÇÃO</div><div class="text-[9px] text-zinc-500">INDUSTRIAL CLEAN</div></div>
+      <button id="btnLinhasFixo" style="background:#18181b;color:white;border-radius:9999px;padding:6px 12px;font-size:11px;font-weight:bold;letter-spacing:1px;">+ LINHAS</button>
+      <select id="selLinha" class="border rounded-full px-3 py-1.5 text-[12px] font-bold"></select>
+      <input type="date" id="selData" class="border rounded-full px-3 py-1.5 text-[12px]">
+    </div>
+    <div class="flex items-center gap-2">
+      <div id="statusOnline" class="border rounded-full px-3 py-1 text-[11px] font-bold flex items-center gap-2"><div id="bolinha" class="w-2 h-2 rounded-full bg-red-500"></div><span id="txtStatus">OFFLINE</span></div>
+      <button id="btnCSV" class="border border-zinc-900 rounded-full px-4 py-1.5 text-[11px] font-bold">EXPORTAR CSV</button>
+    </div>
+  </div>
+</div>
+
+<div id="root" class="max-w-[1600px] mx-auto p-4"></div>
+
+<!-- MODAL FORA DO ROOT - NUNCA SERÁ DESTRUÍDO -->
+<div id="modalLinhas" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.5); align-items:center; justify-content:center; padding:16px;">
+  <div class="bg-white rounded-[20px] max-w-[600px] w-full max-h-[90vh] overflow-auto p-6">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="font-bold text-[14px]">GERENCIAR LINHAS</h2>
+      <button id="fecharModal" class="w-8 h-8 rounded-full bg-zinc-100">✕</button>
+    </div>
+    <div id="listaLinhasEdit" class="space-y-2 mb-4"></div>
+    <div class="border-t pt-4">
+      <h3 class="font-bold text-[11px] mb-2" id="formTitulo">NOVA LINHA</h3>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="f_codigo" placeholder="Código AUT12" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_produto" placeholder="Nome Produto" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_codigoProd" placeholder="Código PRD-1012" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_op" placeholder="Nº OP" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_qtd" type="number" placeholder="Qtd OP" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_cliente" placeholder="Cliente" class="border rounded-full px-3 py-2 text-[12px]">
+        <input id="f_lider" placeholder="Líder" class="border rounded-full px-3 py-2 text-[12px]">
+        <select id="f_turno" class="border rounded-full px-3 py-2 text-[12px]"><option>1º Turno</option><option>2º Turno</option><option>3º Turno</option></select>
+      </div>
+      <div class="flex gap-2 mt-3">
+        <button id="salvarLinha" class="flex-1 bg-zinc-900 text-white rounded-full py-2 text-[11px] font-bold">SALVAR LINHA</button>
+        <button id="cancelarEdicao" class="border rounded-full px-4 py-2 text-[11px] font-bold">LIMPAR</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getDatabase, ref, set, onValue, update, get, push } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { getDatabase, ref, set, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
@@ -30,23 +71,18 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 const db = getDatabase(app);
 
-let isOnline = false;
-let rootEl = document.getElementById('root');
-
 function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
 function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
 function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
-function Jo(e){ let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim); while(t<r){ let i=t+60; if(i<=l||t>=u){ let o=Do(t); n.push({key:o,label:`${Do(t)} - ${Do(Math.min(i,r))}`})} if(t===l) t=u; else t=i } return n }
-function Gs(e){ return {id:`AUT${String(e).padStart(2,"0")}`,codigo:`AUT${String(e).padStart(2,"0")}`,config:{codigoProduto:`PRD-${1000+e}`,nomeProduto:`Conjunto Montado ${e}`,numeroOP:`OP-2026${String(e).padStart(4,"0")}`,quantidadeOP:5000+e*500,dataEntrega:new Date().toISOString().slice(0,10),cliente:e%2===0?"Cliente Alfa":"Cliente Beta",liderPadrao:e<=3?"Carlos Silva":"Ana Souza",turno:"1º Turno",ativa:true}}}
+function Jo(e){ let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim); while(t<r){ let i=t+60; if(i<=l||t>=u){ n.push({key:Do(t),label:Do(t)+' - '+Do(Math.min(i,r))})} if(t===l) t=u; else t=i } return n }
 
-let linhas = Array.from({length:11},(_,i)=>Gs(i+1));
+let linhas = [];
 let jornada = Ks();
-let jornadaEdit = {...Ks()};
 let producaoData = {};
 let linhaSel = "AUT01";
 let dataSel = new Date().toISOString().slice(0,10);
-let modo = "DIÁRIO";
-let onlineStatus = "CONECTANDO...";
+let isOnline = false;
+let editandoId = null;
 
 function k(d,g){ return `${d}_${g}` }
 function T(d,g){
@@ -55,186 +91,70 @@ function T(d,g){
   let linha = linhas.find(x=>x.id===d);
   let horas = {};
   Jo(jornada).forEach(h=>{
-    horas[h.key] = {producao: Math.floor(Math.random()*20)+80, defeito: Math.floor(Math.random()*3), obs:"", meta:jornada.metaHora}
+    horas[h.key] = {producao:0, defeito:0, obs:"", meta:jornada.metaHora}
   });
-  return {liderDia: linha?.config.liderPadrao||"", colaboradores:["João","Maria"], horas, paradas:[{id:"p1",hora:"09:00",motivo:"Setup",inicio:"09:10",fim:"09:25",minutos:15,descricao:"Troca de modelo"}]};
+  return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
 
 function saveProducao(linha, data, dados){
-  const key = k(linha,data);
-  producaoData[key]=dados;
-  set(ref(db, `producao/${key}`), dados).then(()=>{ console.log('Salvo',key); isOnline=true; render(); }).catch(e=>{ console.error(e); onlineStatus="ERRO: "+e.message; render(); });
+  set(ref(db, 'producao/'+k(linha,data)), dados);
 }
-
-function saveJornada(j){
-  jornada=j;
-  set(ref(db,'jornada'), j);
-}
-
-function saveLinha(id, config){
-  set(ref(db, `linhas/${id}/config`), config);
-}
-
-// LISTENERS FIREBASE - ISSO QUE DEIXA ONLINE ENTRE PCS
-onValue(ref(db, 'jornada'), snap=>{
-  if(snap.val()){ jornada=snap.val(); jornadaEdit={...snap.val()}; isOnline=true; onlineStatus="ONLINE"; render(); }
-  else { set(ref(db,'jornada'), Ks()); }
-});
-
-onValue(ref(db, 'linhas'), snap=>{
-  if(snap.val()){
-    const val = snap.val();
-    linhas = Object.values(val);
-    isOnline=true; onlineStatus="ONLINE"; render();
-  } else {
-    // cria iniciais
-    let obj={};
-    linhas.forEach(l=>{ obj[l.id]=l; });
-    set(ref(db,'linhas'), obj);
-  }
-});
-
-onValue(ref(db, 'producao'), snap=>{
-  if(snap.val()){
-    producaoData = snap.val();
-    isOnline=true; onlineStatus="ONLINE";
-    render();
-  }
-});
-
-onValue(ref(db, '.info/connected'), snap=>{
-  if(snap.val()===true){ isOnline=true; onlineStatus="ONLINE"; } else { isOnline=false; onlineStatus="OFFLINE"; }
-  render();
-});
 
 function render(){
   const curr = T(linhaSel, dataSel);
   const horasList = Jo(jornada);
   const totalProd = Object.values(curr.horas).reduce((a,b)=>a+b.producao,0);
   const totalMeta = Object.values(curr.horas).reduce((a,b)=>a+b.meta,0);
-  const totalDef = Object.values(curr.horas).reduce((a,b)=>a+b.defeito,0);
-  const totalParada = curr.paradas.reduce((a,b)=>a+b.minutos,0);
-  const efi = totalMeta? (totalProd/totalMeta*100):0;
   const saldo = totalProd-totalMeta;
+  const efi = totalMeta? (totalProd/totalMeta*100):0;
 
-  rootEl.innerHTML = `
-  <div class="min-h-screen">
-    <div class="bg-white border-b border-zinc-200 sticky top-0 z-20">
-      <div class="max-w-[1600px] mx-auto px-4 md:px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
-        <div class="flex items-center gap-4">
-          <div class="flex items-center gap-2">
-            <div class="w-8 h-8 bg-zinc-900 text-white rounded-full flex items-center justify-center font-bold text-[14px]">P</div>
-            <div class="leading-none"><div class="font-bold text-[13px] tracking-widest">PRODUÇÃO</div><div class="text-[10px] tracking-widest text-zinc-500 -mt-1">INDUSTRIAL CLEAN</div></div>
-          </div>
-          <div class="h-6 w-[1px] bg-zinc-200 hidden md:block"></div>
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] tracking-widest text-zinc-500">LINHA</span>
-            <button id="btnGerenciarLinhas" class="border border-zinc-900 bg-zinc-900 text-white rounded-full px-3 py-1.5 text-[11px] font-bold tracking-widest">+ LINHAS</button><select id="selLinha" class="border border-zinc-200 rounded-full px-3 py-1.5 text-[12px] font-semibold mono bg-white">
-              ${linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo}</option>`).join('')}
-            </select>
-            <input type="date" id="selData" value="${dataSel}" class="border border-zinc-200 rounded-full px-3 py-1.5 text-[12px] mono">
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="flex items-center gap-2 border border-zinc-200 rounded-full px-3 py-1.5 bg-white">
-            <div class="w-2 h-2 rounded-full ${isOnline?'bg-emerald-500 animate-pulse':'bg-red-500'}"></div>
-            <span class="text-[11px] font-bold tracking-widest mono ${isOnline?'text-emerald-600':'text-red-600'}">${onlineStatus}</span>
-          </div>
-          <div class="flex bg-zinc-100 rounded-full p-1">
-            <button id="btnDiario" class="px-4 py-1.5 rounded-full text-[11px] font-bold tracking-widest ${modo==='DIÁRIO'?'bg-zinc-900 text-white':'text-zinc-500'}">DIÁRIO</button>
-            <button id="btnMensal" class="px-4 py-1.5 rounded-full text-[11px] font-bold tracking-widest ${modo==='MENSAL'?'bg-zinc-900 text-white':'text-zinc-500'}">MENSAL</button>
-          </div>
-          <button id="btnCSV" class="border border-zinc-900 rounded-full px-4 py-1.5 text-[11px] font-bold tracking-widest flex items-center gap-1">↓ EXPORTAR CSV</button>
-        </div>
+  // Atualiza seletor de linhas
+  const sel = document.getElementById('selLinha');
+  const currentVal = sel.value || linhaSel;
+  sel.innerHTML = linhas.map(l=>`<option value="${l.id}" ${l.id===currentVal?'selected':''}>${l.codigo}</option>`).join('');
+  if(!linhas.find(l=>l.id===currentVal) && linhas.length>0) linhaSel = linhas[0].id;
+  else linhaSel = currentVal;
+  document.getElementById('selData').value = dataSel;
+
+  // Lista modal
+  const listaEl = document.getElementById('listaLinhasEdit');
+  listaEl.innerHTML = linhas.map(l=>`
+    <div class="border rounded-xl p-3 flex justify-between items-center gap-2">
+      <div class="flex-1">
+        <div class="font-bold mono text-[12px]">${l.codigo} - ${l.config.nomeProduto}</div>
+        <div class="text-[11px] text-zinc-500">${l.config.codigoProduto} | OP ${l.config.numeroOP} | ${l.config.quantidadeOP} un | ${l.config.cliente} | ${l.config.liderPadrao}</div>
+      </div>
+      <div class="flex gap-1">
+        <button data-edit="${l.id}" class="editLinha border rounded-full px-3 py-1 text-[10px] font-bold">EDITAR</button>
+        <button data-del="${l.id}" class="delLinha bg-red-50 text-red-600 border border-red-200 rounded-full px-3 py-1 text-[10px] font-bold">EXCLUIR</button>
       </div>
     </div>
+  `).join('') || '<div class="text-[12px] text-zinc-400">Nenhuma linha ainda. Crie a primeira abaixo.</div>';
 
-    <div class="max-w-[1600px] mx-auto px-4 md:px-6 py-4">
-      <div class="grid grid-cols-2 md:grid-cols-6 gap-3 mb-4">
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">PROD DIA</div><div class="text-[22px] font-bold mt-1">${totalProd}</div><div class="text-[11px] text-zinc-500 mono">${linhaSel} • ${dataSel.split('-').reverse().join('/')}</div></div>
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">META DIA</div><div class="text-[22px] font-bold mt-1">${totalMeta}</div><div class="text-[11px] mono ${saldo>=0?'text-emerald-600':'text-red-600'}">saldo ${saldo}</div></div>
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">SALDO DIA</div><div class="text-[22px] font-bold mt-1 ${saldo>=0?'text-emerald-600':'text-red-600'}">${saldo>0?`+${saldo}`:saldo}</div><div class="text-[11px] text-zinc-500 mono">${efi.toFixed(0)}% efi</div></div>
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">EFICIÊNCIA</div><div class="text-[22px] font-bold mt-1">${efi.toFixed(1)}%</div><div class="h-1.5 bg-zinc-100 rounded-full mt-2"><div class="h-full bg-zinc-900 rounded-full" style="width:${Math.min(100,efi)}%"></div></div></div>
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">DEFEITO</div><div class="text-[22px] font-bold mt-1">${totalProd? (totalDef/totalProd*100).toFixed(1):0}%</div><div class="text-[11px] text-zinc-500 mono">${totalDef} unid • ${totalProd? ((totalProd-totalDef)/totalProd*100).toFixed(1):100}% qual</div></div>
-        <div class="bg-white rounded-[20px] border border-zinc-200 p-4"><div class="text-[10px] tracking-widest text-zinc-500">TEMPO PARADO</div><div class="text-[22px] font-bold mt-1">${totalParada}<span class="text-[13px] font-normal">m</span></div><div class="text-[11px] text-zinc-500">${(totalParada/60).toFixed(1)}h • ${curr.paradas.length} paradas</div></div>
-      </div>
-
-      <div class="grid grid-cols-12 gap-4">
-        <div class="col-span-12 lg:col-span-8">
-          <div class="bg-white rounded-[20px] border border-zinc-200 p-4">
-            <h3 class="font-bold text-[11px] tracking-widest text-zinc-500 mb-3">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel.split('-').reverse().join('/')}</h3>
-            <div class="space-y-2">
-              ${horasList.map(h=>{
-                const d = curr.horas[h.key] || {producao:0,defeito:0,obs:"",meta:jornada.metaHora};
-                const pctMeta = 100;
-                const pctProd = d.meta? Math.min(100, (d.producao/d.meta*100)) : 0;
-                const saldoH = d.producao - d.meta;
-                const paradasH = curr.paradas.filter(p=>p.hora===h.key).reduce((a,b)=>a+b.minutos,0);
-                return `<div class="flex items-center gap-2 md:gap-3 border border-zinc-100 rounded-xl p-2 hover:border-zinc-200 transition">
-                  <div class="w-[86px] text-[11px] mono font-bold">${h.key}</div>
-                  <div class="flex-1 relative h-[28px] bg-zinc-100 rounded-full overflow-hidden flex">
-                    <div class="absolute top-0 left-0 h-full bg-zinc-200 rounded-full" style="width:${pctMeta}%"></div>
-                    <div class="absolute top-0 left-0 h-full bg-zinc-900 rounded-full" style="width:${pctProd}%"></div>
-                    <div class="relative z-10 flex items-center justify-between w-full px-3 text-[10px] mono">
-                      <span class="font-bold text-white mix-blend-difference">${d.producao} / ${d.meta}</span>
-                      <span class="font-semibold ${saldoH>=0?'text-emerald-600':'text-red-600'} bg-white/90 px-1.5 rounded-full">${saldoH>0?`+${saldoH}`:saldoH}</span>
-                    </div>
-                  </div>
-                  <div class="hidden md:flex items-center gap-1">
-                    <input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-[64px] border border-zinc-200 rounded-full px-2 py-1 text-[11px] mono text-center focus:outline-none focus:border-zinc-900">
-                    <input data-hora="${h.key}" data-field="defeito" type="number" value="${d.defeito}" class="w-[52px] border border-zinc-200 rounded-full px-2 py-1 text-[11px] mono text-center focus:outline-none focus:border-zinc-900">
-                    <input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="obs" class="w-[86px] border border-zinc-200 rounded-full px-2 py-1 text-[11px] mono focus:outline-none focus:border-zinc-900">
-                  </div>
-                  <div class="md:hidden flex gap-1">
-                    <input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-[54px] border rounded-full px-2 py-1 text-[11px] mono text-center">
-                  </div>
-                  <div class="w-[80px] hidden md:block text-[10px] mono text-zinc-500 text-right">${d.defeito? d.defeito+' def':''} ${paradasH? '• '+paradasH+'m parado':''}</div>
-                </div>`
-              }).join('')}
-            </div>
-          </div>
-        </div>
-        <div class="col-span-12 lg:col-span-4 space-y-4">
-          <div class="bg-white rounded-[20px] border border-zinc-200 p-4">
-            <h4 class="text-[11px] font-bold tracking-widest text-zinc-500 mb-2">PARADAS DO DIA • ${linhaSel}</h4>
-            ${curr.paradas.length===0? '<p class="text-[12px] text-zinc-400">Nenhuma parada.</p>' : `<div class="space-y-2">${curr.paradas.map(p=>`<div class="border border-zinc-200 rounded-xl p-2.5"><div class="text-[11px] font-bold mono">${p.hora} • ${p.motivo} • ${p.minutos}m</div><div class="text-[11px] text-zinc-500">${p.inicio}-${p.fim} • ${p.descricao}</div></div>`).join('')}</div>`}
-            <button id="addParada" class="mt-3 w-full border border-dashed border-zinc-300 rounded-full py-1.5 text-[11px] font-bold tracking-widest">+ ADICIONAR PARADA</button>
-          </div>
-          <div class="bg-white rounded-[20px] border border-zinc-200 p-4">
-            <h4 class="text-[11px] font-bold tracking-widest text-zinc-500 mb-2">EQUIPE DO DIA</h4>
-            <div class="text-[12px]"><span class="text-[11px] text-zinc-500">Líder:</span> <input id="liderInput" value="${curr.liderDia}" class="font-semibold border-b border-zinc-200 focus:border-zinc-900 outline-none ml-1"></div>
-            <div class="flex flex-wrap gap-1.5 mt-2">${curr.colaboradores.map(c=>`<span class="bg-zinc-900 text-white text-[11px] px-2.5 py-1 rounded-full">${c}</span>`).join('')}</div>
-          </div>
-          <div class="bg-zinc-900 text-white rounded-[20px] p-4">
-            <div class="text-[10px] tracking-widest opacity-60">OP DA LINHA • ${linhaSel}</div>
-            <div class="mt-2 text-[12px]"><span class="opacity-60">Nº:</span> ${linhas.find(l=>l.id===linhaSel)?.config.numeroOP} <span class="opacity-60 ml-2">Qtd:</span> ${linhas.find(l=>l.id===linhaSel)?.config.quantidadeOP}</div>
-            <div class="text-[12px] mt-1 truncate">${linhas.find(l=>l.id===linhaSel)?.config.nomeProduto} • ${linhas.find(l=>l.id===linhaSel)?.config.cliente}</div>
-            <div class="bg-white/10 rounded-xl p-3 mt-3 text-[11px]">✅ Conectado no Firebase RTDB<br>URL: sistema-de-producao-d20df<br>Sincroniza entre PCs automaticamente</div>
-          </div>
-        </div>
+  document.getElementById('root').innerHTML = `
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+      <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">PROD DIA</div><div class="text-[20px] font-bold">${totalProd}</div></div>
+      <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">META DIA</div><div class="text-[20px] font-bold">${totalMeta}</div><div class="text-[11px] ${saldo>=0?'text-emerald-600':'text-red-600'}">saldo ${saldo}</div></div>
+      <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">EFICIÊNCIA</div><div class="text-[20px] font-bold">${efi.toFixed(1)}%</div></div>
+      <div class="bg-white rounded-[20px] border p-4"><div class="text-[10px] text-zinc-500">LÍDER</div><div class="text-[14px] font-bold"><input id="liderInput" value="${curr.liderDia}" class="w-full border-b outline-none"></div></div>
+    </div>
+    <div class="bg-white rounded-[20px] border p-4">
+      <h3 class="font-bold text-[11px] text-zinc-500 mb-3">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel}</h3>
+      <div class="space-y-2">
+        ${horasList.map(h=>{
+          const d = curr.horas[h.key] || {producao:0,defeito:0,obs:"",meta:100};
+          const pct = d.meta? Math.min(100, d.producao/d.meta*100):0;
+          return `<div class="flex items-center gap-2 border border-zinc-100 rounded-xl p-2">
+            <div class="w-[70px] text-[11px] mono font-bold">${h.key}</div>
+            <div class="flex-1 h-7 bg-zinc-100 rounded-full relative overflow-hidden"><div class="h-full bg-zinc-900 rounded-full" style="width:${pct}%"></div><div class="absolute inset-0 flex items-center px-3 text-[10px] text-white mix-blend-difference font-bold">${d.producao}/${d.meta}</div></div>
+            <input data-hora="${h.key}" data-field="producao" type="number" value="${d.producao}" class="w-[60px] border rounded-full px-2 py-1 text-[11px] text-center">
+            <input data-hora="${h.key}" data-field="defeito" type="number" value="${d.defeito}" class="w-[50px] border rounded-full px-2 py-1 text-[11px] text-center">
+            <input data-hora="${h.key}" data-field="obs" value="${d.obs}" placeholder="obs" class="w-[80px] border rounded-full px-2 py-1 text-[11px]">
+          </div>`
+        }).join('')}
       </div>
     </div>
-  </div>
   `;
-
-  document.getElementById('selLinha')?.addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
-  document.getElementById('selData')?.addEventListener('change', e=>{ dataSel=e.target.value; render(); });
-  document.getElementById('btnDiario')?.addEventListener('click', ()=>{ modo='DIÁRIO'; render(); });
-  document.getElementById('btnMensal')?.addEventListener('click', ()=>{ modo='MENSAL'; render(); });
-  document.getElementById('btnCSV')?.addEventListener('click', ()=>{
-    let csv="Linha,Data,Hora,Meta,Producao,Defeito,Saldo\n";
-    Object.entries(curr.horas).forEach(([hora,d])=>{ csv+=`${linhaSel},${dataSel},${hora},${d.meta},${d.producao},${d.defeito},${d.producao-d.meta}\n`; });
-    const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`producao_${linhaSel}_${dataSel}.csv`; a.click();
-  });
-  document.getElementById('liderInput')?.addEventListener('change', e=>{
-    let novo = {...curr, liderDia:e.target.value};
-    saveProducao(linhaSel, dataSel, novo);
-  });
-  document.getElementById('addParada')?.addEventListener('click', ()=>{
-    let nova = {id:'p'+Date.now(), hora:horasList[0]?.key||"07:00", motivo:"Manutenção", inicio:"08:00", fim:"08:15", minutos:15, descricao:"Parada"};
-    let novo = {...curr, paradas:[...curr.paradas, nova]};
-    saveProducao(linhaSel, dataSel, novo);
-  });
 
   document.querySelectorAll('input[data-hora]').forEach(inp=>{
     inp.addEventListener('change', (e)=>{
@@ -246,98 +166,125 @@ function render(){
       saveProducao(linhaSel, dataSel, novo);
     });
   });
+  document.getElementById('liderInput')?.addEventListener('change', e=>{
+    let novo = {...curr, liderDia:e.target.value};
+    saveProducao(linhaSel, dataSel, novo);
+  });
 }
 
+// LISTENERS FIREBASE
+onValue(ref(db, 'jornada'), snap=>{
+  if(snap.val()){ jornada=snap.val(); } else { set(ref(db,'jornada'), Ks()); }
+  render();
+});
+onValue(ref(db, 'linhas'), snap=>{
+  if(snap.val()){
+    linhas = Object.values(snap.val());
+    if(linhas.length>0 && !linhaSel) linhaSel=linhas[0].id;
+  } else {
+    // cria 11 iniciais
+    let obj={};
+    for(let i=1;i<=11;i++){
+      let id='AUT'+String(i).padStart(2,'0');
+      obj[id]={id, codigo:id, config:{codigoProduto:'PRD-'+(1000+i), nomeProduto:'Conjunto Montado '+i, numeroOP:'OP-2026'+String(i).padStart(4,'0'), quantidadeOP:5000+i*100, cliente:i%2===0?'Cliente Alfa':'Cliente Beta', liderPadrao:i<=3?'Carlos Silva':'Ana Souza', turno:'1º Turno', ativa:true}};
+    }
+    set(ref(db,'linhas'), obj);
+    linhas = Object.values(obj);
+  }
+  render();
+  document.getElementById('txtStatus').textContent='ONLINE';
+  document.getElementById('bolinha').className='w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+  document.getElementById('statusOnline').className='border border-emerald-200 bg-emerald-50 rounded-full px-3 py-1 text-[11px] font-bold flex items-center gap-2 text-emerald-700';
+});
+onValue(ref(db, 'producao'), snap=>{
+  if(snap.val()){ producaoData=snap.val(); render(); }
+});
+onValue(ref(db, '.info/connected'), snap=>{
+  const bolinha = document.getElementById('bolinha');
+  const txt = document.getElementById('txtStatus');
+  if(snap.val()===true){
+    if(txt) txt.textContent='ONLINE';
+    if(bolinha) bolinha.className='w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+  } else {
+    if(txt) txt.textContent='OFFLINE';
+    if(bolinha) bolinha.className='w-2 h-2 rounded-full bg-red-500';
+  }
+});
 
-// FIX PERMANENTE BOTÃO + LINHAS - evento global delegado
-window.editandoId = null;
+// BOTÃO + LINHAS - FORA DO RENDER, NUNCA MORRE
+document.getElementById('btnLinhasFixo').addEventListener('click', ()=>{
+  document.getElementById('modalLinhas').style.display='flex';
+});
+document.getElementById('fecharModal').addEventListener('click', ()=>{
+  document.getElementById('modalLinhas').style.display='none';
+});
+document.getElementById('modalLinhas').addEventListener('click', (e)=>{
+  if(e.target.id==='modalLinhas') e.currentTarget.style.display='none';
+});
+
+document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
+document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+document.getElementById('btnCSV').addEventListener('click', ()=>{
+  const curr = T(linhaSel, dataSel);
+  let csv="Linha,Data,Hora,Meta,Producao,Defeito,Saldo\n";
+  Object.entries(curr.horas).forEach(([hora,d])=>{ csv+=`${linhaSel},${dataSel},${hora},${d.meta},${d.producao},${d.defeito},${d.producao-d.meta}\n`; });
+  const blob=new Blob([csv],{type:'text/csv'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`producao_${linhaSel}_${dataSel}.csv`; a.click();
+});
+
+// Delegação para editar/excluir dentro do modal
 document.addEventListener('click', (e)=>{
-  const btnLinhas = e.target.closest('#btnGerenciarLinhas');
-  if(btnLinhas){
-    e.preventDefault();
-    const modal = document.getElementById('modalLinhas');
-    if(modal){ modal.classList.remove('hidden'); console.log('Modal aberto'); }
-    return;
-  }
-  const fechar = e.target.closest('#fecharModal');
-  if(fechar){
-    document.getElementById('modalLinhas')?.classList.add('hidden');
-    return;
-  }
   if(e.target.classList.contains('editLinha')){
     const id = e.target.dataset.edit;
     const linha = linhas.find(l=>l.id===id);
     if(!linha) return;
-    window.editandoId = id;
-    document.getElementById('f_codigo').value = linha.codigo;
-    document.getElementById('f_produto').value = linha.config.nomeProduto;
-    document.getElementById('f_codigoProd').value = linha.config.codigoProduto;
-    document.getElementById('f_op').value = linha.config.numeroOP;
-    document.getElementById('f_qtd').value = linha.config.quantidadeOP;
-    document.getElementById('f_cliente').value = linha.config.cliente;
-    document.getElementById('f_lider').value = linha.config.liderPadrao;
-    document.getElementById('f_turno').value = linha.config.turno;
-    const titulo = document.getElementById('formTitulo');
-    if(titulo) titulo.textContent = 'EDITAR LINHA ' + id;
+    editandoId=id;
+    document.getElementById('f_codigo').value=linha.codigo;
+    document.getElementById('f_produto').value=linha.config.nomeProduto;
+    document.getElementById('f_codigoProd').value=linha.config.codigoProduto;
+    document.getElementById('f_op').value=linha.config.numeroOP;
+    document.getElementById('f_qtd').value=linha.config.quantidadeOP;
+    document.getElementById('f_cliente').value=linha.config.cliente;
+    document.getElementById('f_lider').value=linha.config.liderPadrao;
+    document.getElementById('f_turno').value=linha.config.turno;
+    document.getElementById('formTitulo').textContent='EDITAR '+id;
   }
   if(e.target.classList.contains('delLinha')){
-    if(!confirm('Excluir linha '+e.target.dataset.del+'?')) return;
-    const id = e.target.dataset.del;
-    set(ref(db, 'linhas/'+id), null).then(()=>{ alert('Linha '+id+' excluída!'); });
+    if(!confirm('Excluir '+e.target.dataset.del+'?')) return;
+    set(ref(db,'linhas/'+e.target.dataset.del), null);
   }
   if(e.target.id==='salvarLinha'){
-    const codigoEl = document.getElementById('f_codigo');
-    const codigo = codigoEl.value.trim() || 'AUT'+String(linhas.length+1).padStart(2,'0');
-    const nome = document.getElementById('f_produto').value.trim() || 'Conjunto Montado '+(linhas.length+1);
-    const codProd = document.getElementById('f_codigoProd').value.trim() || 'PRD-'+(1000+linhas.length+1);
-    const op = document.getElementById('f_op').value.trim() || 'OP-2026'+String(linhas.length+1).padStart(4,'0');
-    const qtd = parseInt(document.getElementById('f_qtd').value)||5000;
-    const cliente = document.getElementById('f_cliente').value.trim() || 'Cliente Novo';
-    const lider = document.getElementById('f_lider').value.trim() || 'Líder';
-    const turno = document.getElementById('f_turno').value;
-    const id = window.editandoId || codigo;
-    const novaLinha = {
-      id: id,
-      codigo: codigo,
-      config: {
-        codigoProduto: codProd,
-        nomeProduto: nome,
-        numeroOP: op,
-        quantidadeOP: qtd,
-        dataEntrega: new Date().toISOString().slice(0,10),
-        cliente: cliente,
-        liderPadrao: lider,
-        turno: turno,
-        ativa: true
+    const codigo = document.getElementById('f_codigo').value.trim() || 'AUT'+String(linhas.length+1).padStart(2,'0');
+    const id = editandoId || codigo;
+    const nova = {
+      id, codigo,
+      config:{
+        codigoProduto: document.getElementById('f_codigoProd').value.trim() || 'PRD-'+(1000+linhas.length+1),
+        nomeProduto: document.getElementById('f_produto').value.trim() || 'Produto Novo',
+        numeroOP: document.getElementById('f_op').value.trim() || 'OP-2026'+String(linhas.length+1).padStart(4,'0'),
+        quantidadeOP: parseInt(document.getElementById('f_qtd').value)||5000,
+        cliente: document.getElementById('f_cliente').value.trim() || 'Cliente',
+        liderPadrao: document.getElementById('f_lider').value.trim() || 'Líder',
+        turno: document.getElementById('f_turno').value,
+        ativa:true,
+        dataEntrega:new Date().toISOString().slice(0,10)
       }
     };
-    set(ref(db, 'linhas/'+id), novaLinha).then(()=>{
-      alert(window.editandoId ? 'Linha atualizada!' : 'Linha criada! '+id);
-      window.editandoId=null;
-      document.getElementById('modalLinhas')?.classList.add('hidden');
-      ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{
-        const el=document.getElementById(id); if(el) el.value='';
-      });
-      const t=document.getElementById('formTitulo'); if(t) t.textContent='NOVA LINHA';
-    }).catch(err=>{ alert('Erro: '+err.message); });
+    set(ref(db,'linhas/'+id), nova).then(()=>{
+      alert(editandoId?'Atualizado!':'Criado! '+id);
+      editandoId=null;
+      document.getElementById('modalLinhas').style.display='none';
+      ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(i=>{ document.getElementById(i).value=''; });
+      document.getElementById('formTitulo').textContent='NOVA LINHA';
+    });
   }
   if(e.target.id==='cancelarEdicao'){
-    window.editandoId=null;
-    ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(id=>{
-      const el=document.getElementById(id); if(el) el.value='';
-    });
-    const t=document.getElementById('formTitulo'); if(t) t.textContent='NOVA LINHA';
+    editandoId=null;
+    ['f_codigo','f_produto','f_codigoProd','f_op','f_qtd','f_cliente','f_lider'].forEach(i=>{ document.getElementById(i).value=''; });
+    document.getElementById('formTitulo').textContent='NOVA LINHA';
   }
-});
-
-// Fecha modal clicando fora
-document.addEventListener('click', (e)=>{
-  const modal = document.getElementById('modalLinhas');
-  if(modal && e.target===modal){ modal.classList.add('hidden'); }
 });
 
 render();
-log('App iniciado - tentando conectar no Firebase...');
 </script>
 </body>
 </html>
