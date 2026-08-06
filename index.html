@@ -71,6 +71,17 @@
         <input id="f_lider" placeholder="Líder" class="border rounded-full px-3 py-2 text-[12px]">
         <select id="f_turno" class="border rounded-full px-3 py-2 text-[12px]"><option>1º Turno</option><option>2º Turno</option><option>3º Turno</option></select>
       </div>
+      <div class="border rounded-xl p-3 mt-3 bg-zinc-50">
+        <div class="text-[11px] font-bold tracking-widest mb-2">⏰ HORÁRIO DE PRODUÇÃO DA LINHA</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] font-bold text-zinc-500">INÍCIO PRODUÇÃO</label><input type="time" id="f_inicio" value="07:00" class="w-full border rounded-full px-3 py-2 text-[12px] mt-1"></div>
+          <div><label class="text-[10px] font-bold text-zinc-500">FIM PRODUÇÃO</label><input type="time" id="f_fim" value="17:00" class="w-full border rounded-full px-3 py-2 text-[12px] mt-1"></div>
+          <div><label class="text-[10px] font-bold text-zinc-500">INÍCIO ALMOÇO</label><input type="time" id="f_almocoIni" value="11:00" class="w-full border rounded-full px-3 py-2 text-[12px] mt-1"></div>
+          <div><label class="text-[10px] font-bold text-zinc-500">FIM ALMOÇO</label><input type="time" id="f_almocoFim" value="12:00" class="w-full border rounded-full px-3 py-2 text-[12px] mt-1"></div>
+          <div class="col-span-2"><label class="text-[10px] font-bold text-zinc-500">META POR HORA</label><input type="number" id="f_meta" value="100" class="w-full border rounded-full px-3 py-2 text-[12px] mt-1"></div>
+        </div>
+        <div class="text-[10px] text-zinc-500 mt-2">Ex: 07:00-17:00 com almoço 11:00-12:00 = 9 horas produtivas (8h-9h, 9h-10h, 10h-11h, 12h-13h...)</div>
+      </div>
       <div class="flex gap-2 mt-3">
         <button id="salvarLinha" class="flex-1 bg-zinc-900 text-white rounded-full py-2 text-[11px] font-bold">SALVAR LINHA</button>
         <button id="cancelarEdicao" class="border rounded-full px-4 py-2 text-[11px] font-bold">LIMPAR</button>
@@ -103,6 +114,7 @@ function Jo(e){ let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=S
 
 let linhas = [];
 let jornada = Ks();
+function getJornadaLinha(linha){ return linha?.config?.jornada || linha?.jornada || jornada; }
 let producaoData = {};
 let linhaSel = "AUT01";
 let dataSel = new Date().toISOString().slice(0,10);
@@ -114,9 +126,10 @@ function T(d,g){
   let key = k(d,g);
   if(producaoData[key]) return producaoData[key];
   let linha = linhas.find(x=>x.id===d);
+  let jorn = getJornadaLinha(linha);
   let horas = {};
-  Jo(jornada).forEach(h=>{
-    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:jornada.metaHora}
+  Jo(jorn).forEach(h=>{
+    horas[h.key] = {producao:0, defeito:0, aprovada:0, obs:"", meta:(getJornadaLinha(linha)?.metaHora||100)}
   });
   return {liderDia: linha?.config.liderPadrao||"", colaboradores:[], horas, paradas:[]};
 }
@@ -127,7 +140,6 @@ function saveProducao(linha, data, dados){
 
 function render(){
   const curr = T(linhaSel, dataSel);
-  const horasList = Jo(jornada);
   const totalProd = Object.values(curr.horas).reduce((a,b)=>a+b.producao,0);
   const totalAprov = Object.values(curr.horas).reduce((a,b)=>a+(b.aprovada!==undefined? b.aprovada : Math.max(0,b.producao-b.defeito)),0);
   const totalDef = Object.values(curr.horas).reduce((a,b)=>a+b.defeito,0);
@@ -151,7 +163,7 @@ function render(){
     <div class="border rounded-xl p-3 flex justify-between items-center gap-2">
       <div class="flex-1">
         <div class="font-bold mono text-[12px]">${l.codigo} - ${l.config.nomeProduto}</div>
-        <div class="text-[11px] text-zinc-500">${l.config.codigoProduto} | OP ${l.config.numeroOP} | ${l.config.quantidadeOP} un | ${l.config.cliente} | ${l.config.liderPadrao}</div>
+        <div class="text-[11px] text-zinc-500">${l.config.codigoProduto} | OP ${l.config.numeroOP} | ${l.config.quantidadeOP} un | ${l.config.cliente} | ${l.config.liderPadrao}</div><div class="text-[10px] text-zinc-400">⏰ ${ (l.config.jornada? (l.config.jornada.inicio+'-'+l.config.jornada.fim+' almoço '+l.config.jornada.almocoInicio+'-'+l.config.jornada.almocoFim) : '07:00-17:00') } • Meta ${ (l.config.jornada?.metaHora||100) }/h</div>
       </div>
       <div class="flex gap-1">
         <button data-edit="${l.id}" class="editLinha border rounded-full px-3 py-1 text-[10px] font-bold">EDITAR</button>
@@ -276,7 +288,8 @@ onValue(ref(db, '.info/connected'), snap=>{
 // BOTÃO PARADA DE LINHA
 document.getElementById('btnParada').addEventListener('click', ()=>{
   const curr = T(linhaSel, dataSel);
-  const horasList = Jo(jornada);
+  const jornadaAtual = getJornadaLinha(linhas.find(l=>l.id===linhaSel) || {config:{jornada:jornada}});
+  const horasList = Jo(jornadaAtual);
   const selHora = document.getElementById('p_hora');
   selHora.innerHTML = horasList.map(h=>`<option value="${h.key}">${h.key} - ${h.label||h.key}</option>`).join('');
   
@@ -380,6 +393,12 @@ document.addEventListener('click', (e)=>{
     document.getElementById('f_cliente').value=linha.config.cliente;
     document.getElementById('f_lider').value=linha.config.liderPadrao;
     document.getElementById('f_turno').value=linha.config.turno;
+    const jorn = linha.config.jornada || linha.jornada || {inicio:'07:00',fim:'17:00',almocoInicio:'11:00',almocoFim:'12:00',metaHora:100};
+    document.getElementById('f_inicio').value=jorn.inicio;
+    document.getElementById('f_fim').value=jorn.fim;
+    document.getElementById('f_almocoIni').value=jorn.almocoInicio;
+    document.getElementById('f_almocoFim').value=jorn.almocoFim;
+    document.getElementById('f_meta').value=jorn.metaHora;
     document.getElementById('formTitulo').textContent='EDITAR '+id;
   }
   if(e.target.classList.contains('delLinha')){
@@ -400,7 +419,14 @@ document.addEventListener('click', (e)=>{
         liderPadrao: document.getElementById('f_lider').value.trim() || 'Líder',
         turno: document.getElementById('f_turno').value,
         ativa:true,
-        dataEntrega:new Date().toISOString().slice(0,10)
+        dataEntrega:new Date().toISOString().slice(0,10),
+        jornada: {
+          inicio: document.getElementById('f_inicio').value || '07:00',
+          fim: document.getElementById('f_fim').value || '17:00',
+          almocoInicio: document.getElementById('f_almocoIni').value || '11:00',
+          almocoFim: document.getElementById('f_almocoFim').value || '12:00',
+          metaHora: parseInt(document.getElementById('f_meta').value)||100
+        }
       }
     };
     set(ref(db,'linhas/'+id), nova).then(()=>{
@@ -427,7 +453,8 @@ document.addEventListener('click', (e)=>{
     const selHoraEl = document.getElementById('p_hora');
     if(selHoraEl){
       const curr = T(linhaSel, dataSel);
-      const horasList = Jo(jornada);
+      const jornadaAtual = getJornadaLinha(linhas.find(l=>l.id===linhaSel) || {config:{jornada:jornada}});
+  const horasList = Jo(jornadaAtual);
       selHoraEl.innerHTML = horasList.map(h=>`<option value="${h.key}">${h.key}</option>`).join('');
       const lista = document.getElementById('listaParadasAtuais');
       if(lista){
