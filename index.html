@@ -21,14 +21,14 @@
       </nav>
     </div>
     <div class="flex items-center gap-2">
-      <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none"></select>
+      <select id="selLinha" class="bg-zinc-800 border border-zinc-700 rounded-full px-3 py-1.5 text-[11px] font-bold text-white outline-none min-w-[200px]"></select>
       <input type="date" id="selData" class="bg-zinc-800 border border-zinc-700 rounded-full px-2 py-1.5 text-[11px] text-white outline-none">
       <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
     </div>
   </div>
 </div>
 
-<div id="root" class="max-w-[1100px] mx-auto p-4"></div>
+<div id="root" class="max-w-[1100px] mx-auto p-4"><div class="bg-white border rounded-xl p-6 text-center text-[12px]">Carregando linhas do Firebase...</div></div>
 
 <div id="modalDefeito" style="display:none; position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; padding:16px;">
   <div class="bg-white rounded-[20px] max-w-[440px] w-full p-5 shadow-2xl">
@@ -92,6 +92,8 @@ function Jo(e){
 }
 
 let linhas=[], jornada=Ks(), producaoData={}, linhaSel=localStorage.getItem('linhaSel')||"", dataSel=localStorage.getItem('dataSel')||new Date().toISOString().slice(0,10);
+document.getElementById('selData').value=dataSel;
+
 function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
 function k(linha,data){ return `${linha}_${data}` }
 function T(linha,data){
@@ -135,17 +137,12 @@ window.abrirModal = function(hora){
   document.getElementById('m_nome').value=''; 
   document.getElementById('m_qtd').value='1'; 
   document.getElementById('m_desc').value='';
-  atualizarModal();
-  document.getElementById('modalDefeito').style.display='flex';
-}
-function atualizarModal(){
-  if(!horaModal) return;
   const curr=T(linhaSel,dataSel);
   const d=curr.horas[horaModal]||{defeitos:[]};
   const lista=normalizar(d);
-  const tot=lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
-  document.getElementById('modalTotal').textContent=tot;
-  document.getElementById('modalLista').innerHTML=lista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome} <span class="text-[9px] text-zinc-500">${df.descricao||''}</span></span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('') || '<div class="text-[10px] text-zinc-400 text-center">Nenhum</div>';
+  document.getElementById('modalTotal').textContent=lista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+  document.getElementById('modalLista').innerHTML=lista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome}</span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('') || '<div class="text-[10px] text-zinc-400 text-center">Nenhum</div>';
+  document.getElementById('modalDefeito').style.display='flex';
 }
 window.addDefeitoModal = function(){
   const nome=document.getElementById('m_nome').value.trim();
@@ -161,7 +158,10 @@ window.addDefeitoModal = function(){
   novoHoras[horaModal]=atual;
   saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
   document.getElementById('m_nome').value=''; document.getElementById('m_qtd').value='1'; document.getElementById('m_desc').value='';
-  atualizarModal();
+  const novaLista=normalizar(novoHoras[horaModal]);
+  document.getElementById('modalTotal').textContent=novaLista.reduce((a,b)=>a+(parseInt(b.qtd)||0),0);
+  document.getElementById('modalLista').innerHTML=novaLista.map(df=>`<div class="flex justify-between bg-white border rounded-full px-2 py-1 text-[11px]"><span class="font-bold">${df.nome}</span><span class="bg-red-600 text-white rounded-full px-2 font-bold">${df.qtd}</span></div>`).join('');
+  render(); // atualiza lista de chips na tela principal
 }
 window.salvarModal = function(){
   if(document.getElementById('m_nome').value.trim()) window.addDefeitoModal();
@@ -175,6 +175,7 @@ window.removerDefeito = function(hora, idx){
   if(!novoHoras[hora]) novoHoras[hora]={producao:0,defeitos:[],obs:"",meta:100};
   novoHoras[hora].defeitos=lista;
   saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
+  render();
 }
 window.salvarHora = function(hora, campo, valor){
   const curr=T(linhaSel,dataSel);
@@ -185,11 +186,10 @@ window.salvarHora = function(hora, campo, valor){
   saveProducao(linhaSel,dataSel,{...curr, horas:novoHoras});
 }
 
+// ===== RENDER APENAS CONTEUDO, NÃO TOCA NO HEADER =====
 function render(){
-  if(linhas.length===0){
-    document.getElementById('root').innerHTML=`<div class="bg-amber-50 border border-amber-200 rounded-xl p-6 text-center"><div class="text-[12px] font-black">AGUARDANDO LINHAS...</div><div class="text-[11px] text-zinc-600 mt-1">Cadastre uma linha em CADASTRO primeiro. Verifique se o Firebase está online.</div></div>`;
-    return;
-  }
+  if(linhas.length===0) return;
+  if(!linhaSel || !linhas.find(l=>l.id===linhaSel)) return;
   const curr=T(linhaSel,dataSel);
   const linhaAtual=linhas.find(l=>l.id===linhaSel);
   const jornadaAtual=getJornadaLinha(linhaAtual);
@@ -198,15 +198,6 @@ function render(){
   const totalDef=Object.values(curr.horas).reduce((a,b)=>a+totalHora(b),0);
   const totalMeta=Object.values(curr.horas).reduce((a,b)=>a+(parseInt(b.meta)||0),0);
 
-  const sel=document.getElementById('selLinha');
-  if(sel){
-    const curVal=sel.value||linhaSel;
-    const htmlOpts=linhas.map(l=>`<option value="${l.id}" ${l.id===curVal?'selected':''}>${l.id} - ${l.config?.nomeProduto||''}</option>`).join('');
-    if(sel.innerHTML!==htmlOpts) sel.innerHTML=htmlOpts;
-    if(!linhaSel || !linhas.find(l=>l.id===linhaSel)) linhaSel=linhas[0].id;
-  }
-  document.getElementById('selData').value=dataSel;
-
   document.getElementById('root').innerHTML=`
     <div class="grid grid-cols-3 gap-2 mb-3">
       <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO DIA • ${linhaSel}</div><div class="text-[20px] font-black">${totalProd}</div><div class="text-[10px] ${totalProd>=totalMeta?'text-emerald-600':'text-red-600'}">Meta ${totalMeta} • Saldo ${totalProd-totalMeta}</div></div>
@@ -214,13 +205,13 @@ function render(){
       <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">LINHA</div><div class="text-[12px] font-black truncate">${linhaAtual?.config?.nomeProduto||'-'}</div><div class="text-[10px]">OP ${linhaAtual?.config?.numeroOP||'-'} • ${jornadaAtual.inicio}-${jornadaAtual.fim}</div></div>
     </div>
     <div class="bg-white border rounded-xl p-3">
-      <h3 class="font-black text-[11px] tracking-widest mb-2">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel} • ONLINE Firebase</h3>
+      <h3 class="font-black text-[11px] tracking-widest mb-2">PRODUÇÃO POR HORA • ${linhaSel} • ${dataSel}</h3>
       <div class="space-y-1.5">
         ${horasList.map(h=>{
           const d=curr.horas[h.key]||{producao:0,defeitos:[],obs:"",meta:h.meta};
           const lista=normalizar(d);
           const tot=totalHora(d);
-          const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]"><span class="font-bold">${df.nome} ${df.descricao?'<span class="text-[9px] text-zinc-500">'+df.descricao+'</span>':''}</span><span class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-1.5 font-bold">${df.qtd}</span><button type="button" onclick="window.removerDefeito('${h.key}', ${idx})" class="w-4 h-4 bg-zinc-900 text-white rounded-full">×</button></span></div>`).join('');
+          const chips=lista.map((df,idx)=>`<div class="flex justify-between items-center bg-white border border-red-200 rounded-full px-2 py-0.5 text-[10px]"><span class="font-bold">${df.nome}</span><span class="flex gap-1 items-center"><span class="bg-red-600 text-white rounded-full px-1.5 font-bold">${df.qtd}</span><button type="button" onclick="window.removerDefeito('${h.key}', ${idx})" class="w-4 h-4 bg-zinc-900 text-white rounded-full">×</button></span></div>`).join('');
           return `<div class="grid grid-cols-12 gap-1.5 items-center border rounded-lg p-1.5 bg-zinc-50">
             <div class="col-span-2 mono font-bold text-[10px]">${h.key}<div class="text-[8px] font-normal">Meta ${h.meta}</div></div>
             <div class="col-span-3"><input onchange="window.salvarHora('${h.key}','producao', this.value)" type="number" value="${d.producao}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-1.5 text-[11px] font-black text-center"></div>
@@ -233,24 +224,30 @@ function render(){
   `;
 }
 
-function totalPorNome(){
-  try{
-    const curr=T(linhaSel,dataSel);
-    const mapa={};
-    Object.values(curr.horas).forEach(h=>{
-      normalizar(h).forEach(df=>{
-        const k=df.nome.toLowerCase();
-        if(!mapa[k]) mapa[k]={nome:df.nome, qtd:0};
-        mapa[k].qtd+=parseInt(df.qtd)||0;
-      });
-    });
-    return mapa;
-  }catch(e){return {}}
+// ===== HEADER - SÓ ATUALIZA QUANDO LINHAS MUDA =====
+function popularHeaderLinhas(){
+  const sel=document.getElementById('selLinha');
+  if(!sel || linhas.length===0) return;
+  const salvo=localStorage.getItem('linhaSel');
+  const atual=sel.value||salvo||linhaSel||linhas[0].id;
+  sel.innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===atual?'selected':''}>${l.id} - ${l.config?.nomeProduto||''}</option>`).join('');
+  linhaSel=sel.value;
+  localStorage.setItem('linhaSel', linhaSel);
+  render();
 }
 
-document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; localStorage.setItem('linhaSel', linhaSel); render(); });
-document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; localStorage.setItem('dataSel', dataSel); render(); });
+document.getElementById('selLinha').addEventListener('change', e=>{ 
+  linhaSel=e.target.value; 
+  localStorage.setItem('linhaSel', linhaSel); 
+  render(); 
+});
+document.getElementById('selData').addEventListener('change', e=>{ 
+  dataSel=e.target.value; 
+  localStorage.setItem('dataSel', dataSel); 
+  render(); 
+});
 
+// ===== FIREBASE =====
 onValue(ref(db,'.info/connected'), snap=>{
   document.getElementById('txtStatus').textContent=snap.val()?'ONLINE':'OFFLINE';
   document.getElementById('bolinha').className=snap.val()?'w-2 h-2 bg-emerald-500 rounded-full animate-pulse':'w-2 h-2 bg-red-500 rounded-full';
@@ -259,13 +256,13 @@ onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); 
 onValue(ref(db,'linhas'), snap=>{
   if(snap.val()){
     linhas=Object.values(snap.val());
-    if(!linhaSel || !linhas.find(l=>l.id===linhaSel)) linhaSel=linhas[0].id;
-  } else linhas=[];
-  render();
+    popularHeaderLinhas();
+  } else {
+    linhas=[];
+    document.getElementById('root').innerHTML=`<div class="bg-red-50 border border-red-200 rounded-xl p-6 text-center text-[12px]">Nenhuma linha cadastrada. Vá em CADASTRO.</div>`;
+  }
 });
 onValue(ref(db,'producao'), snap=>{ producaoData=snap.val()||{}; render(); });
-
-render();
 </script>
 </body>
 </html>
