@@ -27,12 +27,14 @@
       <div id="statusOnline" class="bg-zinc-800 rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
     </div>
   </div>
+</div>
+</div>
 
 <div id="root" class="max-w-[1100px] mx-auto p-4"></div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
@@ -63,19 +65,12 @@ function Jo(e){
 }
 
 
-let linhas=[], jornada=Ks(), producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
+let linhas=[], jornada=Ks(),
 function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
+ producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
 function k(d,g){ return `${d}_${g}`; }
 function Tprod(d,g){ const key=k(d,g); return producaoData[key] || {horas:{}}; }
-function Tqual(d,g){ 
-  const key=k(d,g); 
-  if(qualidadeData[key]) return qualidadeData[key]; 
-  const linhaObj=linhas.find(x=>x.id===d);
-  const jorn=getJornadaLinha(linhaObj);
-  let horas={}; 
-  Jo(jorn).forEach(h=>{ horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; }); 
-  return {horas, linhaId:d, data:g, updatedAt:Date.now()}; 
-}
+function Tqual(d,g){ const key=k(d,g); if(qualidadeData[key]) return qualidadeData[key]; let horas={}; Jo(jornada).forEach(h=>{ horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; }); return {horas}; }
 
 function normalizarProd(d){
   if(!d) return [];
@@ -87,9 +82,8 @@ function normalizarProd(d){
 
 function saveQualidade(linha,data,dados){
   qualidadeData[k(linha,data)]=dados;
-  dados.updatedAt=Date.now();
   set(ref(db,'qualidade/'+k(linha,data)), dados);
-  render();
+  setTimeout(()=>render(),50);
 }
 
 function render(){
@@ -122,7 +116,7 @@ function render(){
         <div class="col-span-6">QUALIDADE - INSPEÇÃO</div>
       </div>
       <div class="space-y-2">
-        ${Jo(getJornadaLinha(linhas.find(l=>l.id===linhaSel))).map(h=>{
+        ${Jo().map(h=>{
           const p = prod.horas ? prod.horas[h.key] : null;
           const q = qual.horas[h.key] || {inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""};
           const prodQtd = p? p.producao||0 : 0;
@@ -170,7 +164,7 @@ function render(){
   });
   document.getElementById('btnCSVQual')?.addEventListener('click', ()=>{
     let csv="Linha,Data,Hora,Produzido,DefeitosProd,Inspecionado,Aprovado,Reprovado,Retrabalho,ObsQual\n";
-    Jo(getJornadaLinha(linhas.find(l=>l.id===linhaSel))).forEach(h=>{
+    Jo(jornada).forEach(h=>{
       const p=prod.horas? prod.horas[h.key]:null;
       const q=qual.horas[h.key]||{};
       const prodQtd=p? p.producao||0:0;
@@ -185,40 +179,14 @@ function render(){
 document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; render(); });
 document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
 
-// ONLINE real com Firebase
-onValue(ref(db,'.info/connected'), snap=>{
-  if(snap.val()===true){
-    document.getElementById('txtStatus').textContent='ONLINE';
-    document.getElementById('bolinha').className='w-2 h-2 bg-emerald-500 rounded-full animate-pulse';
-  } else {
-    document.getElementById('txtStatus').textContent='OFFLINE';
-    document.getElementById('bolinha').className='w-2 h-2 bg-red-500 rounded-full';
-  }
-});
-
 onValue(ref(db,'linhas'), snap=>{
-  try{
-    if(snap.val()){
-      linhas=Object.values(snap.val());
-      if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id;
-    } else {
-      linhas=[];
-    }
-  }catch(e){ console.error(e); }
+  if(snap.val()){ linhas=Object.values(snap.val()); if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; }
+  else { linhas=[{id:'AUT01', codigo:'AUT01'}]; }
   render();
-}, (err)=>{
-  console.error('Firebase erro linhas:', err);
-  document.getElementById('txtStatus').textContent='ERRO: '+err.message;
-  document.getElementById('bolinha').className='w-2 h-2 bg-red-500 rounded-full';
+  document.getElementById('txtStatus').textContent='ONLINE'; document.getElementById('bolinha').className='w-2 h-2 bg-emerald-500 animate-pulse rounded-full';
 });
-onValue(ref(db,'producao'), snap=>{ 
-  if(snap.val()){ producaoData=snap.val(); } else { producaoData={}; }
-  render(); 
-});
-onValue(ref(db,'qualidade'), snap=>{ 
-  if(snap.val()){ qualidadeData=snap.val(); } else { qualidadeData={}; }
-  render(); 
-});
+onValue(ref(db,'producao'), snap=>{ if(snap.val()){ producaoData=snap.val(); render(); } });
+onValue(ref(db,'qualidade'), snap=>{ if(snap.val()){ qualidadeData=snap.val(); render(); } });
 
 render();
 </script>
