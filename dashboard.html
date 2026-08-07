@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DASHBOARD - Todas Linhas Ativas</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>body{background:#f5fbff} .mono{font-family:monospace}</style>
+</head>
+<body>
+<div class="bg-white text-zinc-900 sticky top-0 z-30 border-b-2 border-[#00AEEF] shadow-sm">
+  <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex justify-between items-center flex-wrap gap-2">
+    <div class="flex items-center gap-2">
+      <img src="logo-elgin.png" alt="Elgin" class="h-8 w-auto object-contain" onerror="this.style.display='none'">
+      <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">DASHBOARD GERAL</div></div>
+      <nav class="ml-4 flex items-center gap-1 bg-zinc-100 rounded-full p-1 border border-zinc-200">
+        <a href="dashboard.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest bg-[#00AEEF] text-white shadow">DASHBOARD</a>
+        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">CADASTRO</a>
+        <a href="index.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">ANDAMENTO</a>
+      </nav>
+    </div>
+    <div class="flex items-center gap-2">
+      <input type="date" id="selData" class="bg-white border border-zinc-200 rounded-full px-3 py-1.5 text-[11px] font-bold text-zinc-900 outline-none">
+      <button id="btnRefresh" class="bg-[#00AEEF] text-white rounded-full px-3 py-1.5 text-[10px] font-bold">↻ ATUALIZAR</button>
+      <div id="statusOnline" class="bg-zinc-50 border rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span><span id="relogio" class="ml-1 mono"></span></div>
+    </div>
+  </div>
+</div>
+
+<div class="max-w-[1600px] mx-auto p-4 space-y-4">
+
+  <!-- TOPO RESUMO -->
+  <div id="resumoGeral" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
+
+  <!-- GRAFICO GERAL -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+    <div class="lg:col-span-2 bg-white rounded-[20px] border p-4">
+      <h3 class="font-black text-[11px] tracking-widest mb-3">📊 PRODUÇÃO POR LINHA HOJE - <span id="tituloData"></span></h3>
+      <canvas id="chartLinhas" height="180"></canvas>
+    </div>
+    <div class="bg-white rounded-[20px] border p-4">
+      <h3 class="font-black text-[11px] tracking-widest mb-3">⏸️ PARADAS POR LINHA HOJE</h3>
+      <canvas id="chartParadas" height="180"></canvas>
+    </div>
+  </div>
+
+  <!-- GRID LINHAS ATIVAS -->
+  <div>
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-black text-[12px] tracking-widest">🏭 LINHAS ATIVAS • ANDAMENTO TEMPO REAL • <span id="totalLinhasAtivas" class="bg-[#00AEEF] text-white rounded-full px-2 py-0.5">0</span></h2>
+      <div class="flex gap-2 text-[10px]">
+        <span class="bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-full px-2 py-1 font-bold">● NO PRAZO</span>
+        <span class="bg-amber-100 text-amber-700 border border-amber-200 rounded-full px-2 py-1 font-bold">● ATENÇÃO</span>
+        <span class="bg-red-100 text-red-700 border border-red-200 rounded-full px-2 py-1 font-bold">● ATRASADA</span>
+        <span class="bg-zinc-100 text-zinc-600 border rounded-full px-2 py-1 font-bold">○ SEM PRODUÇÃO</span>
+      </div>
+    </div>
+    <div id="gridLinhas" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+  </div>
+
+  <!-- TABELA DETALHADA -->
+  <div class="bg-white rounded-[20px] border p-4 overflow-auto">
+    <h3 class="font-black text-[11px] tracking-widest mb-3">📋 DETALHAMENTO POR LINHA - <span id="tituloTabela"></span></h3>
+    <table class="w-full text-[11px]">
+      <thead><tr class="bg-zinc-50 rounded-full text-[9px] tracking-widest">
+        <th class="text-left p-2">LINHA / PRODUTO / OP</th>
+        <th class="text-center p-2">META H</th>
+        <th class="text-center p-2">META DIA</th>
+        <th class="text-center p-2">PRODUZIDO HOJE</th>
+        <th class="text-center p-2">SALDO</th>
+        <th class="text-center p-2">% EFICIÊNCIA</th>
+        <th class="text-center p-2">DEFEITOS</th>
+        <th class="text-center p-2">PARADAS</th>
+        <th class="text-center p-2">QTD OP</th>
+        <th class="text-center p-2">FALTA OP</th>
+        <th class="text-center p-2">% OP</th>
+        <th class="text-center p-2">STATUS</th>
+      </tr></thead>
+      <tbody id="tabelaLinhas"></tbody>
+    </table>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getDatabase, ref, onValue } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+const firebaseConfig = {apiKey:"AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",authDomain:"sistema-de-producao-d20df.firebaseapp.com",databaseURL:"https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",projectId:"sistema-de-producao-d20df",storageBucket:"sistema-de-producao-d20df.firebasestorage.app",messagingSenderId:"104285628618",appId:"1:104285628618:web:73e33818c283122b9a2c33"};
+const app=initializeApp(firebaseConfig); const db=getDatabase(app);
+
+let linhas={}, producaoData={}, qualidadeData={}, jornada={inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100};
+let dataSel=new Date().toISOString().slice(0,10);
+let chartLinhas=null, chartParadas=null;
+
+function Su(e){let [n,t]=e.split(":").map(Number); return n*60+t}
+function Do(e){let n=Math.floor(e/60),t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}`}
+function Jo(e){let n=[],t=Su(e.inicio),r=Su(e.fim),l=Su(e.almocoInicio),u=Su(e.almocoFim),metaBase=e.metaHora||100; while(t<r){if(t>=l&&t<u){t=u;continue;} let i=t+60; if(t<l&&i>l){let dur=l-t; n.push({key:Do(t),label:Do(t)+' - '+Do(l),inicio:t,fim:l,duracao:dur,meta:Math.round(metaBase*dur/60)}); t=u; continue;} let fimReal=Math.min(i,r); if(fimReal>l&&t<l){fimReal=l;} let dur=fimReal-t; if(dur<=0){t=i;continue;} let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60); n.push({key:Do(t),label:Do(t)+' - '+Do(fimReal),inicio:t,fim:fimReal,duracao:dur,meta:metaProp}); t=fimReal; if(t===l) t=u;} return n;}
+function normalizarProd(d){if(!d) return []; if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome); if(d.defeitos&&typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome); return [];}
+function totalHoraProd(d){return normalizarProd(d).reduce((a,b)=>a+(parseInt(b.qtd)||0),0);}
+function formatarDuracao(min){if(min<60) return `${min} min`; const h=Math.floor(min/60),m=min%60; return `${h}h ${m>0?m+'min':''}`;}
+
+onValue(ref(db,'.info/connected'), snap=>{
+  const b=document.getElementById('bolinha'), t=document.getElementById('txtStatus');
+  if(snap.val()){ b.className='w-2 h-2 bg-emerald-500 rounded-full animate-pulse'; t.textContent='ONLINE'; }
+  else { b.className='w-2 h-2 bg-red-500 rounded-full'; t.textContent='OFFLINE'; }
+});
+setInterval(()=>{ const el=document.getElementById('relogio'); if(el) el.textContent=new Date().toLocaleTimeString('pt-BR'); },1000);
+
+function calcularLinha(linhaId){
+  const linhaObj=linhas[linhaId];
+  if(!linhaObj) return null;
+  const cfg=linhaObj.config||{};
+  const jorn=cfg.jornada||jornada;
+  const horasList=Jo(jorn);
+  const diaKey=`${linhaId}_${dataSel}`;
+  const prodDia=producaoData[diaKey]||{horas:{},paradas:[]};
+  const qualDia=qualidadeData[diaKey]||{horas:{}};
+
+  let prodHoje=0, defHoje=0, metaHoje=0;
+  horasList.forEach(h=>{ metaHoje+=h.meta; const d=prodDia.horas?prodDia.horas[h.key]:null; if(d){ prodHoje+=Number(d.producao||0); defHoje+=totalHoraProd(d); } });
+  
+  let paradasDia=prodDia.paradas||[];
+  if(paradasDia&&typeof paradasDia==='object'&&!Array.isArray(paradasDia)) paradasDia=Object.values(paradasDia);
+  let paradaMin=paradasDia.reduce((a,b)=>a+Number(b.duracao||0),0);
+
+  // acumulado OP total (todos os dias)
+  let acumuladoOP=0;
+  Object.entries(producaoData).forEach(([k,v])=>{
+    if(k.startsWith(linhaId+'_')&&v&&v.horas){ Object.values(v.horas).forEach(h=>{ acumuladoOP+=Number(h.producao||0); }); }
+  });
+  const qtdOP=Number(cfg.quantidadeOP||0);
+  const faltaOP=Math.max(0,qtdOP-acumuladoOP);
+  const pctOP=qtdOP>0?(acumuladoOP/qtdOP*100):0;
+
+  const saldo=prodHoje-metaHoje;
+  const eficiencia=metaHoje>0?(prodHoje/metaHoje*100):0;
+
+  let status='SEM';
+  let statusColor='bg-zinc-100 text-zinc-600';
+  if(prodHoje===0 && metaHoje>0) { status='SEM PRODUÇÃO'; statusColor='bg-zinc-100 text-zinc-600 border'; }
+  else if(eficiencia>=95) { status='NO PRAZO'; statusColor='bg-emerald-100 text-emerald-700 border border-emerald-200'; }
+  else if(eficiencia>=80) { status='ATENÇÃO'; statusColor='bg-amber-100 text-amber-700 border border-amber-200'; }
+  else { status='ATRASADA'; statusColor='bg-red-100 text-red-700 border border-red-200'; }
+
+  return {
+    id:linhaId,
+    cfg,
+    jorn,
+    horasList,
+    prodHoje,
+    defHoje,
+    metaHoje,
+    paradaMin,
+    paradasQtd:paradasDia.length,
+    acumuladoOP,
+    qtdOP,
+    faltaOP,
+    pctOP,
+    saldo,
+    eficiencia,
+    status,
+    statusColor,
+    paradasDia
+  };
+}
+
+function render(){
+  const todasLinhas=Object.values(linhas).filter(l=>l.config?.ativa!==false);
+  const dados=todasLinhas.map(l=>calcularLinha(l.id)).filter(Boolean);
+
+  // Ordena por eficiência decrescente, com sem produção no final
+  dados.sort((a,b)=>{
+    if(a.prodHoje===0 && b.prodHoje>0) return 1;
+    if(b.prodHoje===0 && a.prodHoje>0) return -1;
+    return b.eficiencia - a.eficiencia;
+  });
+
+  document.getElementById('tituloData').textContent=dataSel;
+  document.getElementById('tituloTabela').textContent=dataSel;
+  document.getElementById('totalLinhasAtivas').textContent=dados.length;
+
+  // RESUMO GERAL
+  const totalProd=dados.reduce((a,b)=>a+b.prodHoje,0);
+  const totalMeta=dados.reduce((a,b)=>a+b.metaHoje,0);
+  const totalDef=dados.reduce((a,b)=>a+b.defHoje,0);
+  const totalParada=dados.reduce((a,b)=>a+b.paradaMin,0);
+  const totalFalta=dados.reduce((a,b)=>a+b.faltaOP,0);
+  const totalAcum=dados.reduce((a,b)=>a+b.acumuladoOP,0);
+
+  document.getElementById('resumoGeral').innerHTML=`
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">LINHAS ATIVAS</div><div class="text-[28px] font-black">${dados.length}</div><div class="text-[10px] text-zinc-500">monitoradas hoje</div></div>
+    <div class="bg-[#00AEEF] text-white rounded-[16px] border border-[#00AEEF] p-4"><div class="text-[10px] text-white/70">PRODUZIDO HOJE (TODAS)</div><div class="text-[28px] font-black">${totalProd.toLocaleString('pt-BR')}</div><div class="text-[10px] text-white/70">Meta total ${totalMeta.toLocaleString('pt-BR')} • Saldo ${totalProd-totalMeta}</div></div>
+    <div class="bg-white rounded-[16px] border p-4"><div class="text-[10px] text-zinc-500">EFICIÊNCIA MÉDIA</div><div class="text-[28px] font-black ${totalMeta>0&&totalProd/totalMeta>=1?'text-emerald-600':'text-amber-600'}">${totalMeta>0?(totalProd/totalMeta*100).toFixed(1):0}%</div><div class="text-[10px] text-zinc-500">${dados.filter(d=>d.status==='NO PRAZO').length} no prazo • ${dados.filter(d=>d.status==='ATRASADA').length} atrasadas</div></div>
+    <div class="bg-amber-50 border border-amber-200 rounded-[16px] p-4"><div class="text-[10px] font-bold text-amber-800">PARADAS HOJE (TODAS)</div><div class="text-[22px] font-black text-amber-700">${formatarDuracao(totalParada)}</div><div class="text-[10px] text-amber-800">${dados.reduce((a,b)=>a+b.paradasQtd,0)} paradas</div></div>
+    <div class="bg-red-50 border border-red-200 rounded-[16px] p-4"><div class="text-[10px] font-bold text-red-700">DEFEITOS HOJE</div><div class="text-[22px] font-black text-red-600">${totalDef}</div><div class="text-[10px] text-red-700">${dados.length} linhas</div></div>
+    <div class="bg-white border-2 border-[#00AEEF]/30 rounded-[16px] p-4"><div class="text-[10px] font-bold text-[#00AEEF]">FALTA OP (TODAS)</div><div class="text-[20px] font-black text-[#00AEEF]">${totalFalta.toLocaleString('pt-BR')}</div><div class="text-[10px]">Acumulado ${totalAcum.toLocaleString('pt-BR')}</div></div>
+  `;
+
+  // GRID CARDS
+  document.getElementById('gridLinhas').innerHTML=dados.map(d=>`
+    <div class="bg-white rounded-[20px] border-2 ${d.status==='NO PRAZO'?'border-emerald-200':d.status==='ATRASADA'?'border-red-200':d.status==='ATENÇÃO'?'border-amber-200':'border-zinc-200'} p-4 hover:shadow-lg transition">
+      <div class="flex justify-between items-start mb-2">
+        <div class="flex items-center gap-2">
+          <div class="w-10 h-10 bg-[#00AEEF] text-white rounded-full flex items-center justify-center font-black text-[12px] mono">${d.id}</div>
+          <div><div class="font-black text-[11px] leading-tight">${d.cfg.nomeProduto||'-'}</div><div class="text-[9px] text-zinc-500">${d.cfg.codigoProduto||''} • OP ${d.cfg.numeroOP||''}</div></div>
+        </div>
+        <span class="text-[8px] font-black tracking-widest rounded-full px-2 py-1 ${d.statusColor}">${d.status}</span>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="bg-zinc-50 border rounded-xl p-2"><div class="text-[8px] text-zinc-500">META H / META DIA</div><div class="text-[11px] font-black">${d.jorn.metaHora}/h • ${d.metaHoje} dia</div></div>
+        <div class="bg-[#00AEEF]/5 border border-[#00AEEF]/20 rounded-xl p-2"><div class="text-[8px] font-bold text-[#00AEEF]">PRODUZIDO HOJE</div><div class="text-[14px] font-black text-[#00AEEF]">${d.prodHoje} / ${d.metaHoje}</div><div class="text-[9px] ${d.saldo>=0?'text-emerald-600':'text-red-600'}">Saldo ${d.saldo>0?'+':''}${d.saldo} • ${d.eficiencia.toFixed(1)}%</div></div>
+      </div>
+
+      <div class="mb-3">
+        <div class="flex justify-between text-[8px] font-bold mb-1"><span>EFICIÊNCIA HOJE</span><span>${d.eficiencia.toFixed(1)}%</span></div>
+        <div class="w-full bg-zinc-200 rounded-full h-2.5 overflow-hidden"><div class="h-2.5 rounded-full ${d.eficiencia>=95?'bg-emerald-500':d.eficiencia>=80?'bg-amber-500':'bg-red-500'}" style="width:${Math.min(100,d.eficiencia)}%"></div></div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mb-3 text-[10px]">
+        <div class="bg-red-50 border border-red-100 rounded-lg p-1.5 text-center"><div class="text-[8px] text-red-700 font-bold">DEFEITOS</div><div class="font-black text-red-600">${d.defHoje}</div></div>
+        <div class="bg-amber-50 border border-amber-100 rounded-lg p-1.5 text-center"><div class="text-[8px] text-amber-800 font-bold">PARADAS</div><div class="font-black text-amber-700">${formatarDuracao(d.paradaMin)}</div><div class="text-[8px]">${d.paradasQtd} paradas</div></div>
+        <div class="bg-zinc-50 border rounded-lg p-1.5 text-center"><div class="text-[8px] font-bold">FALTA OP</div><div class="font-black ${d.faltaOP===0?'text-emerald-600':'text-amber-700'}">${d.faltaOP.toLocaleString('pt-BR')}</div><div class="text-[8px]">${d.pctOP.toFixed(1)}% feito</div></div>
+      </div>
+
+      <div class="mb-2">
+        <div class="flex justify-between text-[8px] font-bold mb-1"><span>OP ${d.cfg.numeroOP||'-'} • ${d.qtdOP.toLocaleString('pt-BR')} un</span><span>${d.acumuladoOP.toLocaleString('pt-BR')} prod.</span></div>
+        <div class="w-full bg-zinc-200 rounded-full h-2 overflow-hidden"><div class="h-2 rounded-full bg-[#00AEEF]" style="width:${Math.min(100,d.pctOP)}%"></div></div>
+      </div>
+
+      <div class="flex gap-1 mt-3">
+        <a href="index.html" class="flex-1 bg-[#00AEEF] text-white rounded-full py-1.5 text-[9px] font-bold text-center">PRODUÇÃO</a>
+        <a href="qualidade.html" class="flex-1 bg-zinc-900 text-white rounded-full py-1.5 text-[9px] font-bold text-center">QUALIDADE</a>
+        <a href="andamento.html" class="flex-1 border rounded-full py-1.5 text-[9px] font-bold text-center">ANDAMENTO</a>
+      </div>
+    </div>
+  `).join('') || '<div class="col-span-4 text-center py-10 text-zinc-400 text-[12px]">Nenhuma linha ativa cadastrada. Vá em CADASTRO e ative as linhas.</div>';
+
+  // TABELA
+  document.getElementById('tabelaLinhas').innerHTML=dados.map(d=>`
+    <tr class="border-b hover:bg-zinc-50 text-[11px]">
+      <td class="p-2"><div class="font-black mono">${d.id}</div><div class="text-[10px] font-bold">${d.cfg.nomeProduto||'-'}</div><div class="text-[9px] text-zinc-500">${d.cfg.codigoProduto||''} • OP ${d.cfg.numeroOP||''}</div></td>
+      <td class="p-2 text-center"><span class="bg-[#00AEEF]/10 text-[#00AEEF] border border-[#00AEEF]/20 rounded-full px-2 py-0.5 font-black">${d.jorn.metaHora}</span></td>
+      <td class="p-2 text-center font-bold">${d.metaHoje}</td>
+      <td class="p-2 text-center"><span class="font-black ${d.prodHoje>=d.metaHoje?'text-emerald-600':'text-zinc-900'}">${d.prodHoje}</span></td>
+      <td class="p-2 text-center"><span class="font-bold ${d.saldo>=0?'text-emerald-600':'text-red-600'}">${d.saldo>0?'+':''}${d.saldo}</span></td>
+      <td class="p-2 text-center"><span class="rounded-full px-2 py-0.5 text-[10px] font-black ${d.eficiencia>=95?'bg-emerald-100 text-emerald-700':d.eficiencia>=80?'bg-amber-100 text-amber-700':'bg-red-100 text-red-700'}">${d.eficiencia.toFixed(1)}%</span></td>
+      <td class="p-2 text-center text-red-600 font-bold">${d.defHoje}</td>
+      <td class="p-2 text-center"><span class="text-amber-700 font-bold">${formatarDuracao(d.paradaMin)}</span><div class="text-[9px]">${d.paradasQtd} paradas</div></td>
+      <td class="p-2 text-center">${d.qtdOP.toLocaleString('pt-BR')}</td>
+      <td class="p-2 text-center font-black ${d.faltaOP===0?'text-emerald-600':'text-amber-700'}">${d.faltaOP.toLocaleString('pt-BR')}</td>
+      <td class="p-2 text-center"><div class="w-16 bg-zinc-200 rounded-full h-1.5 mx-auto"><div class="bg-[#00AEEF] h-1.5 rounded-full" style="width:${Math.min(100,d.pctOP)}%"></div></div><div class="text-[9px]">${d.pctOP.toFixed(1)}%</div></td>
+      <td class="p-2 text-center"><span class="text-[8px] font-black rounded-full px-2 py-1 ${d.statusColor}">${d.status}</span></td>
+    </tr>
+  `).join('');
+
+  // CHARTS
+  if(chartLinhas) chartLinhas.destroy();
+  if(chartParadas) chartParadas.destroy();
+  
+  chartLinhas=new Chart(document.getElementById('chartLinhas'),{
+    type:'bar',
+    data:{
+      labels:dados.map(d=>d.id),
+      datasets:[
+        {label:'Meta Dia', data:dados.map(d=>d.metaHoje), backgroundColor:'#e4e4e7'},
+        {label:'Produzido Hoje', data:dados.map(d=>d.prodHoje), backgroundColor:'#00AEEF'},
+        {label:'Falta OP', data:dados.map(d=>d.faltaOP), backgroundColor:'#f59e0b', hidden:true}
+      ]
+    },
+    options:{responsive:true, plugins:{legend:{position:'bottom', labels:{font:{size:10}}}}, scales:{y:{beginAtZero:true}}}
+  });
+
+  chartParadas=new Chart(document.getElementById('chartParadas'),{
+    type:'doughnut',
+    data:{
+      labels:dados.map(d=>d.id),
+      datasets:[{label:'Minutos parados', data:dados.map(d=>d.paradaMin), backgroundColor:['#f59e0b','#ef4444','#00AEEF','#10b981','#8b5cf6','#f97316','#06b6d4','#84cc16']}]
+    },
+    options:{responsive:true, plugins:{legend:{position:'bottom', labels:{font:{size:9}}}}}
+  });
+}
+
+document.getElementById('selData').value=dataSel;
+document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; render(); });
+document.getElementById('btnRefresh').addEventListener('click', ()=>{ render(); });
+
+onValue(ref(db,'linhas'), snap=>{ linhas=snap.val()||{}; render(); });
+onValue(ref(db,'producao'), snap=>{ producaoData=snap.val()||{}; render(); });
+onValue(ref(db,'qualidade'), snap=>{ qualidadeData=snap.val()||{}; render(); });
+onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); });
+
+render();
+setInterval(render, 30000); // auto refresh 30s
+</script>
+</body></html>
