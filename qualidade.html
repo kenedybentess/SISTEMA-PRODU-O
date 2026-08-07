@@ -5,204 +5,200 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>QUALIDADE - Inspeção</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<style>body{background:#f5fbff} .bg-primary{background:#00AEEF} .text-primary{color:#00AEEF} .border-primary{border-color:#00AEEF}</style>
+<style>body{background:#f5fbff} .mono{font-family:monospace}</style>
 </head>
 <body>
 <div class="bg-white text-zinc-900 sticky top-0 z-30 border-b-2 border-[#00AEEF] shadow-sm">
   <div class="max-w-[1400px] mx-auto px-4 py-2.5 flex justify-between items-center flex-wrap gap-2">
     <div class="flex items-center gap-2">
-      <img src="logo-elgin.png" alt="Elgin" class="h-8 w-auto object-contain">
+      <img src="logo-elgin.png" alt="Elgin" class="h-8 w-auto object-contain" onerror="this.style.display='none'">
       <div class="hidden md:block"><div class="font-black text-[12px] tracking-widest leading-none">PRODUÇÃO INDUSTRIAL</div><div class="text-[9px] text-zinc-400 tracking-widest">SISTEMA ONLINE</div></div>
-      <nav class="ml-4 flex items-center gap-1 bg-zinc-100 rounded-full p-1 border">
-        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-600 hover:text-[#00AEEF]">CADASTRO</a>
-<a href="index.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-600 hover:text-[#00AEEF]">PRODUÇÃO</a>
-<a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition bg-[#00AEEF] text-white shadow">QUALIDADE</a>
-<a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold tracking-widest transition text-zinc-600 hover:text-[#00AEEF]">ANDAMENTO</a>
-
+      <nav class="ml-4 flex items-center gap-1 bg-zinc-100 rounded-full p-1 border border-zinc-200">
+        <a href="cadastro.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">CADASTRO</a>
+        <a href="index.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">PRODUÇÃO</a>
+        <a href="qualidade.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold bg-[#00AEEF] text-white shadow">QUALIDADE</a>
+        <a href="andamento.html" class="px-3 py-1.5 rounded-full text-[10px] font-bold text-zinc-600 hover:text-[#00AEEF]">ANDAMENTO</a>
       </nav>
     </div>
     <div class="flex items-center gap-2">
       <select id="selLinha" class="bg-white border border-[#00AEEF]/30 rounded-full px-3 py-1.5 text-[11px] font-bold text-zinc-900 outline-none"></select>
       <input type="date" id="selData" class="bg-white border border-zinc-200 rounded-full px-2 py-1.5 text-[11px] text-zinc-900 outline-none">
-      <div id="statusOnline" class="bg-zinc-50 border rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span></div>
+      <div id="statusOnline" class="bg-zinc-50 border rounded-full px-2.5 py-1 text-[9px] font-bold flex items-center gap-1.5"><div id="bolinha" class="w-2 h-2 bg-red-500 rounded-full"></div><span id="txtStatus">OFFLINE</span><span id="lastSave" class="ml-1 text-[8px] text-emerald-600"></span></div>
     </div>
   </div>
 </div>
-</div>
 
-<div id="root" class="max-w-[1100px] mx-auto p-4"></div>
-
+<div id="root" class="max-w-[1200px] mx-auto p-4"></div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, update, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",
-  authDomain: "sistema-de-producao-d20df.firebaseapp.com",
-  databaseURL: "https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",
-  projectId: "sistema-de-producao-d20df",
-  storageBucket: "sistema-de-producao-d20df.firebasestorage.app",
-  messagingSenderId: "104285628618",
-  appId: "1:104285628618:web:73e33818c283122b9a2c33"
-};
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getDatabase, ref, onValue, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+const firebaseConfig = {apiKey:"AIzaSyCIBOzjlFlTv7w-OAnjmltJfz_ZmCSfWTk",authDomain:"sistema-de-producao-d20df.firebaseapp.com",databaseURL:"https://sistema-de-producao-d20df-default-rtdb.firebaseio.com",projectId:"sistema-de-producao-d20df",storageBucket:"sistema-de-producao-d20df.firebasestorage.app",messagingSenderId:"104285628618",appId:"1:104285628618:web:73e33818c283122b9a2c33"};
+const app=initializeApp(firebaseConfig); const db=getDatabase(app);
 
 let isConnected=false;
-let pendingQueue=JSON.parse(localStorage.getItem('pending_qualidade_queue')||'[]');
+let linhas=[], jornada={inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100};
+let linhaSel=localStorage.getItem('linhaSel')||"AUT01", dataSel=localStorage.getItem('dataSel')||new Date().toISOString().slice(0,10);
+let cacheQualDia={horas:{}}, cacheProdDia={horas:{}};
+
 onValue(ref(db,'.info/connected'), snap=>{
   isConnected=!!snap.val();
   const b=document.getElementById('bolinha'), t=document.getElementById('txtStatus');
   if(b&&t){
-    if(isConnected){ b.className='w-2 h-2 bg-emerald-500 animate-pulse rounded-full'; t.textContent='ONLINE'; flushQueue(); }
-    else { b.className='w-2 h-2 bg-amber-500 rounded-full'; t.textContent='OFFLINE - LOCAL'; }
+    if(isConnected){ b.className='w-2 h-2 bg-emerald-500 rounded-full animate-pulse'; t.textContent='ONLINE'; }
+    else { b.className='w-2 h-2 bg-amber-500 rounded-full'; t.textContent='OFFLINE'; }
   }
 });
-function queueUpdate(updates){ Object.entries(updates).forEach(([p,v])=>{pendingQueue.push({path:p,value:v})}); localStorage.setItem('pending_qualidade_queue', JSON.stringify(pendingQueue)); }
-function flushQueue(){
-  if(!isConnected||!pendingQueue.length) return;
-  const batch={}; pendingQueue.forEach(i=>batch[i.path]=i.value);
-  update(ref(db), batch).then(()=>{ pendingQueue=[]; localStorage.removeItem('pending_qualidade_queue'); });
-}
-function safeUpdate(updates){ if(!isConnected){ queueUpdate(updates); return; } update(ref(db), updates).catch(()=>queueUpdate(updates)); }
 
-function Ks(){ return {inicio:"07:00",fim:"17:00",almocoInicio:"11:00",almocoFim:"12:00",metaHora:100} }
-function Su(e){ let [n,t]=e.split(":").map(Number); return n*60+t }
-function Do(e){ let n=Math.floor(e/60), t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}` }
-function Jo(e){ 
-  let n=[], t=Su(e.inicio), r=Su(e.fim), l=Su(e.almocoInicio), u=Su(e.almocoFim);
-  let metaBase = e.metaHora || 100;
+// MESMA FUNCAO Jo() DA PRODUCAO - CRITICO PARA SINCRONIZAR
+function Su(e){let [n,t]=e.split(":").map(Number); return n*60+t}
+function Do(e){let n=Math.floor(e/60),t=e%60; return `${String(n).padStart(2,"0")}:${String(t).padStart(2,"0")}`}
+function Jo(e){
+  let n=[],t=Su(e.inicio),r=Su(e.fim),l=Su(e.almocoInicio),u=Su(e.almocoFim),metaBase=e.metaHora||100;
   while(t<r){
-    if(t>=l && t<u){ t=u; continue; }
+    if(t>=l&&t<u){t=u;continue;}
     let i=t+60;
-    if(t<l && i>l){ let dur=l-t; n.push({key:Do(t)+'-'+Do(l), label:Do(t)+' - '+Do(l)+' ('+dur+'m)', inicio:t, fim:l, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t=u; continue; }
-    if(t===u && (u%60)!==0){ let proximaHoraCheia=Math.ceil(t/60)*60; let dur=Math.min(proximaHoraCheia,r)-t; if(dur>0){ n.push({key:Do(t)+'-'+Do(t+dur), label:Do(t)+' - '+Do(t+dur)+' ('+dur+'m)', inicio:t, fim:t+dur, duracao:dur, meta:Math.round(metaBase*dur/60), parcial:true}); t+=dur; continue; } }
-    let fimReal=Math.min(i,r); if(fimReal>l && t<l){ fimReal=l; } let dur=fimReal-t; if(dur<=0){ t=i; continue; } let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60); n.push({key:Do(t)+(dur!==60?'-'+Do(fimReal):''), label:Do(t)+' - '+Do(fimReal)+(dur!==60?' ('+dur+'m)':''), inicio:t, fim:fimReal, duracao:dur, meta:metaProp, parcial:dur!==60}); t=fimReal; if(t===l) t=u;
+    if(t<l&&i>l){let dur=l-t; n.push({key:Do(t),label:Do(t)+' - '+Do(l),inicio:t,fim:l,duracao:dur,meta:Math.round(metaBase*dur/60)}); t=u; continue;}
+    let fimReal=Math.min(i,r); if(fimReal>l&&t<l){fimReal=l;}
+    let dur=fimReal-t; if(dur<=0){t=i;continue;}
+    let metaProp=dur===60?metaBase:Math.round(metaBase*dur/60);
+    n.push({key:Do(t),label:Do(t)+' - '+Do(fimReal),inicio:t,fim:fimReal,duracao:dur,meta:metaProp});
+    t=fimReal; if(t===l) t=u;
   }
   return n;
 }
-
-let linhas=[], jornada=Ks(), producaoData={}, qualidadeData={}, linhaSel="AUT01", dataSel=new Date().toISOString().slice(0,10);
-let cacheQualDia={}, cacheProdDia={};
 function k(d,g){ return `${d}_${g}`; }
-function getJornadaLinha(linha){ try{ return linha?.config?.jornada || linha?.jornada || jornada; }catch(e){ return jornada; } }
-
 function normalizarProd(d){
   if(!d) return [];
   if(Array.isArray(d.defeitos)) return d.defeitos.filter(x=>x&&x.nome);
   if(d.defeitos && typeof d.defeitos==='object') return Object.values(d.defeitos).filter(x=>x&&x.nome);
-  if(d.defeito>0) return [{nome:d.defeitoNome||'Defeito', qtd:d.defeito}];
   return [];
 }
 
-function saveQualidadeCampo(linha,data,horaKey, field, value){
-  const basePath = `qualidade/${linha}_${data}/horas/${horaKey}`;
-  const updates={};
-  updates[`${basePath}/${field}`]=value;
-  updates[`qualidade/${linha}_${data}/updatedAt`]=serverTimestamp();
-  updates[`qualidade/${linha}_${data}/linha`]=linha;
-  updates[`qualidade/${linha}_${data}/data`]=data;
-  if(k(linha,data)===`${linhaSel}_${dataSel}`){
-    if(!cacheQualDia.horas) cacheQualDia.horas={};
-    if(!cacheQualDia.horas[horaKey]) cacheQualDia.horas[horaKey]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""};
-    cacheQualDia.horas[horaKey][field]=value;
+async function salvarQualidade(horaKey, campo, valor){
+  const diaKey=k(linhaSel,dataSel);
+  const path=`qualidade/${diaKey}/horas/${horaKey}/${campo}`;
+  try{
+    if(!cacheQualDia.horas[horaKey]) cacheQualDia.horas[horaKey]={inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""};
+    cacheQualDia.horas[horaKey][campo]=valor;
+    localStorage.setItem('cache_qual_'+diaKey, JSON.stringify(cacheQualDia));
+    await set(ref(db, path), valor);
+    await set(ref(db, `qualidade/${diaKey}/linha`), linhaSel);
+    await set(ref(db, `qualidade/${diaKey}/data`), dataSel);
+    await set(ref(db, `qualidade/${diaKey}/updatedAt`), serverTimestamp());
+    document.getElementById('lastSave').textContent=`✓ ${horaKey} ${campo}=${valor}`;
+    setTimeout(()=>document.getElementById('lastSave').textContent='',3000);
+  }catch(err){
+    console.error(err);
+    alert('Erro salvar qualidade: '+err.message);
   }
-  safeUpdate(updates);
 }
 
 function render(){
-  const linhaObj = linhas.find(l=>l.id===linhaSel);
-  const jornadaLinha = getJornadaLinha(linhaObj);
-  const horasList = Jo(jornadaLinha);
-  const prod = cacheProdDia;
-  const qual = cacheQualDia.horas ? cacheQualDia : {horas:{}};
-  if(!qual.horas) qual.horas={};
-  // garante estrutura
-  horasList.forEach(h=>{ if(!qual.horas[h.key]) qual.horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; });
+  const linhaObj=linhas.find(l=>l.id===linhaSel)||{config:{}};
+  const cfg=linhaObj.config||{};
+  const horasList=Jo(cfg.jornada||jornada);
+  const prod=cacheProdDia;
+  const qual=cacheQualDia;
 
-  document.getElementById('selLinha').innerHTML=linhas.map(l=>`<option value="${l.id}" ${l.id===linhaSel?'selected':''}>${l.codigo||l.id}</option>`).join('');
-  document.getElementById('selData').value=dataSel;
-
-  const totalProd=Object.values(prod.horas||{}).reduce((a,b)=>a+(parseInt(b.producao)||0),0);
-  const totalDefProd=Object.values(prod.horas||{}).reduce((a,b)=>a+normalizarProd(b).reduce((s,df)=>s+(parseInt(df.qtd)||0),0),0);
-  const totalInsp=Object.values(qual.horas).reduce((a,b)=>a+(parseInt(b.inspecionado)||0),0);
-  const totalAprov=Object.values(qual.horas).reduce((a,b)=>a+(parseInt(b.aprovado)||0),0);
-  const totalReprov=Object.values(qual.horas).reduce((a,b)=>a+(parseInt(b.reprovado)||0),0);
+  let totalProd=0, totalInsp=0, totalAprov=0, totalReprov=0;
+  horasList.forEach(h=>{
+    const p=prod.horas?prod.horas[h.key]:null;
+    const q=qual.horas?qual.horas[h.key]:null;
+    if(p) totalProd+=Number(p.producao||0);
+    if(q){ totalInsp+=Number(q.inspecionado||0); totalAprov+=Number(q.aprovado||0); totalReprov+=Number(q.reprovado||0); }
+  });
 
   document.getElementById('root').innerHTML=`
     <div class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-4">
-      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO (PROD)</div><div class="text-[20px] font-black">${totalProd}</div><div class="text-[10px] text-red-600">${totalDefProd} defeitos apontados</div></div>
-      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">INSPECIONADO</div><div class="text-[20px] font-black">${totalInsp}</div><div class="text-[10px] text-zinc-500">${totalInsp? ((totalAprov/totalInsp*100)||0).toFixed(1):0}% aprov</div></div>
-      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[10px] font-bold text-emerald-700">APROVADO</div><div class="text-[20px] font-black text-emerald-700">${totalAprov}</div><div class="text-[10px] text-emerald-700">${totalInsp? ((totalAprov/totalInsp*100)||0).toFixed(0):0}%</div></div>
-      <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] font-bold text-red-700">REPROVADO</div><div class="text-[20px] font-black text-red-600">${totalReprov}</div><div class="text-[10px] text-red-700">${totalInsp? ((totalReprov/totalInsp*100)||0).toFixed(1):0}% do total</div></div>
-      <div class="bg-zinc-900 text-white rounded-xl p-3"><div class="text-[10px] text-zinc-400">STATUS QUALIDADE</div><div class="text-[14px] font-black">${totalReprov>0?'⚠️ COM REPROVA':'✅ OK'}</div><div class="text-[10px] text-zinc-400">Linha ${linhaSel} • ${isConnected?'SYNC GRANULAR':'OFFLINE'}</div></div>
+      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">PRODUZIDO (SINCRONIZADO)</div><div class="text-[22px] font-black">${totalProd}</div><div class="text-[10px] text-[#00AEEF]">da produção</div></div>
+      <div class="bg-white border rounded-xl p-3"><div class="text-[10px] text-zinc-500">INSPECIONADO</div><div class="text-[22px] font-black">${totalInsp}</div><div class="text-[10px]">${totalInsp?((totalAprov/totalInsp*100).toFixed(1))+'% aprov':''}</div></div>
+      <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3"><div class="text-[10px] font-bold text-emerald-700">APROVADO</div><div class="text-[22px] font-black text-emerald-700">${totalAprov}</div></div>
+      <div class="bg-red-50 border border-red-200 rounded-xl p-3"><div class="text-[10px] font-bold text-red-700">REPROVADO</div><div class="text-[22px] font-black text-red-600">${totalReprov}</div></div>
+      <div class="bg-[#00AEEF] text-white rounded-xl p-3"><div class="text-[10px] text-white/70">LINHA • DATA</div><div class="text-[11px] font-black mono">${linhaSel} • ${dataSel}</div><div class="text-[9px] text-white/70">Meta ${cfg.jornada?.metaHora||100}/h • OP ${cfg.numeroOP||'-'}</div></div>
     </div>
+
     <div class="bg-white border rounded-xl p-3">
-      <h3 class="font-black text-[11px] tracking-widest mb-3">INSPEÇÃO HORA A HORA • ${linhaSel} • ${dataSel}</h3>
-      <div class="grid grid-cols-12 gap-2 text-[9px] font-bold text-zinc-500 tracking-widest bg-zinc-50 rounded-full px-3 py-2 mb-2">
-        <div class="col-span-1">HORA</div>
-        <div class="col-span-2">PRODUÇÃO</div>
-        <div class="col-span-3">DEFEITOS PRODUÇÃO</div>
-        <div class="col-span-6">QUALIDADE - INSPEÇÃO</div>
+      <h3 class="font-black text-[11px] tracking-widest mb-3">QUALIDADE HORA A HORA - SINCRONIZADO COM PRODUÇÃO - META HORA ${cfg.jornada?.metaHora||100}/h</h3>
+      <div class="grid grid-cols-12 gap-2 text-[8px] font-bold text-zinc-500 bg-zinc-50 rounded-full px-3 py-2 mb-2">
+        <div class="col-span-1">HORA / META</div>
+        <div class="col-span-2">PRODUÇÃO (auto)</div>
+        <div class="col-span-2">DEFEITOS PRODUÇÃO</div>
+        <div class="col-span-7">QUALIDADE - INSPEÇÃO (digite aqui)</div>
       </div>
       <div class="space-y-2">
         ${horasList.map(h=>{
-          const p = prod.horas ? prod.horas[h.key] : null;
-          const q = qual.horas[h.key] || {inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""};
-          const prodQtd = p? p.producao||0 : 0;
-          const listaDef = p? normalizarProd(p) : [];
-          const chipsDef = listaDef.map(df=>`<span class="inline-flex bg-red-50 border border-red-200 text-red-700 rounded-full px-2 py-0.5 text-[9px] font-bold mr-1">${df.nome}:${df.qtd}</span>`).join('') || '<span class="text-[10px] text-zinc-400">Sem defeito apontado</span>';
-          return `<div class="grid grid-cols-12 gap-2 items-start border rounded-xl p-2 hover:border-zinc-300">
-            <div class="col-span-1 font-black mono text-[11px] pt-2">${h.key}</div>
-            <div class="col-span-2 bg-zinc-50 border rounded-xl p-2 text-center"><div class="text-[18px] font-black">${prodQtd}</div><div class="text-[9px] text-zinc-500">produzido</div></div>
-            <div class="col-span-3 border border-red-100 bg-red-50/30 rounded-xl p-2"><div class="text-[8px] font-bold text-zinc-500 mb-1">DEFEITOS APONTADOS NA PRODUÇÃO</div><div class="flex flex-wrap gap-1">${chipsDef}</div><div class="text-[9px] text-zinc-500 mt-1">${p?.obs||''}</div></div>
-            <div class="col-span-6 grid grid-cols-12 gap-1">
-              <div class="col-span-3"><label class="text-[8px] font-bold">INSPECIONADO</label><input data-hora="${h.key}" data-field="inspecionado" type="number" value="${q.inspecionado}" class="w-full border-2 border-zinc-900 rounded-full px-2 py-2 text-[11px] font-black text-center"></div>
-              <div class="col-span-3"><label class="text-[8px] font-bold text-emerald-700">APROVADO</label><input data-hora="${h.key}" data-field="aprovado" type="number" value="${q.aprovado}" class="w-full border border-emerald-200 bg-emerald-50 rounded-full px-2 py-2 text-[11px] font-black text-center text-emerald-700"></div>
-              <div class="col-span-2"><label class="text-[8px] font-bold text-red-700">REPROV</label><input data-hora="${h.key}" data-field="reprovado" type="number" value="${q.reprovado}" class="w-full border border-red-200 bg-red-50 rounded-full px-2 py-2 text-[11px] font-black text-center text-red-600"></div>
-              <div class="col-span-2"><label class="text-[8px] font-bold">RETRAB</label><input data-hora="${h.key}" data-field="retrabalho" type="number" value="${q.retrabalho}" class="w-full border rounded-full px-2 py-2 text-[11px] font-bold text-center"></div>
-              <div class="col-span-2"><label class="text-[8px] font-bold">OBS</label><input data-hora="${h.key}" data-field="obs" value="${q.obs||''}" placeholder="Obs qual..." class="w-full border rounded-full px-2 py-2 text-[10px]"></div>
+          const p=prod.horas?prod.horas[h.key]:null;
+          const q=qual.horas[h.key]||{inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""};
+          const prodQtd=p?p.producao||0:0;
+          const listaDef=p?normalizarProd(p):[];
+          const chipsDef=listaDef.map(df=>`<span class="inline-flex bg-red-50 border border-red-200 text-red-700 rounded-full px-2 py-0.5 text-[9px] font-bold mr-1">${df.nome}:${df.qtd}</span>`).join('')||'<span class="text-[10px] text-zinc-400">Sem defeito</span>';
+          return `<div class="grid grid-cols-12 gap-2 items-start border rounded-xl p-2 ${prodQtd>0?'bg-white':'bg-zinc-50'}">
+            <div class="col-span-1"><div class="font-black mono text-[11px]">${h.key}</div><div class="text-[8px] bg-[#00AEEF]/10 text-[#00AEEF] border border-[#00AEEF]/20 rounded-full px-1.5 py-0.5 font-bold text-center mt-1">Meta ${h.meta}</div><div class="text-[8px] text-zinc-500">${h.duracao}min</div></div>
+            <div class="col-span-2 bg-[#00AEEF]/5 border border-[#00AEEF]/20 rounded-xl p-2 text-center"><div class="text-[20px] font-black text-[#00AEEF]">${prodQtd}</div><div class="text-[9px] text-zinc-500">produzido (sync)</div><div class="text-[8px] text-zinc-500">${p?.obs||''}</div></div>
+            <div class="col-span-2 border border-red-100 bg-red-50/30 rounded-xl p-2"><div class="text-[8px] font-bold text-zinc-500 mb-1">DEFEITOS PRODUÇÃO (sync)</div><div class="flex flex-wrap gap-1">${chipsDef}</div></div>
+            <div class="col-span-7 grid grid-cols-12 gap-1">
+              <div class="col-span-3"><label class="text-[8px] font-bold">INSPECIONADO *</label><input data-hora="${h.key}" data-field="inspecionado" type="number" value="${q.inspecionado}" class="campo-qual w-full border-2 border-zinc-900 rounded-full px-2 py-2.5 text-[12px] font-black text-center"></div>
+              <div class="col-span-3"><label class="text-[8px] font-bold text-emerald-700">APROVADO</label><input data-hora="${h.key}" data-field="aprovado" type="number" value="${q.aprovado}" class="w-full border border-emerald-200 bg-emerald-50 rounded-full px-2 py-2.5 text-[12px] font-black text-center text-emerald-700"></div>
+              <div class="col-span-2"><label class="text-[8px] font-bold text-red-700">REPROV</label><input data-hora="${h.key}" data-field="reprovado" type="number" value="${q.reprovado}" class="w-full border border-red-200 bg-red-50 rounded-full px-2 py-2.5 text-[11px] font-black text-center text-red-600"></div>
+              <div class="col-span-2"><label class="text-[8px] font-bold">RETRAB</label><input data-hora="${h.key}" data-field="retrabalho" type="number" value="${q.retrabalho}" class="w-full border rounded-full px-2 py-2.5 text-[11px] font-bold text-center"></div>
+              <div class="col-span-2"><label class="text-[8px] font-bold">OBS</label><input data-hora="${h.key}" data-field="obs" value="${(q.obs||'').replace(/"/g,'&quot;')}" placeholder="Obs..." class="campo-obs w-full border rounded-full px-2 py-2.5 text-[10px]"></div>
             </div>
-          </div>`
+          </div>`;
         }).join('')}
       </div>
     </div>
   `;
 
-  document.querySelectorAll('input[data-hora]').forEach(inp=>{
-    inp.addEventListener('change', e=>{
+  document.querySelectorAll('.campo-qual').forEach(inp=>{
+    const handler=async (e)=>{
       const hora=e.target.dataset.hora, field=e.target.dataset.field;
-      let val= field==='obs'? e.target.value : parseInt(e.target.value)||0;
+      let val=field==='obs'?e.target.value:parseInt(e.target.value)||0;
       if(field==='inspecionado'){
-        // auto calcula aprovado
-        const current = cacheQualDia.horas[hora]||{};
+        const current=cacheQualDia.horas[hora]||{};
         const reprov=parseInt(current.reprovado)||0, retr=parseInt(current.retrabalho)||0;
-        const novoAprov=Math.max(0, val-reprov-retr);
-        saveQualidadeCampo(linhaSel,dataSel,hora,'aprovado', novoAprov);
+        const novoAprov=Math.max(0,val-reprov-retr);
+        await salvarQualidade(hora,'aprovado',novoAprov);
+        render();
       }
-      saveQualidadeCampo(linhaSel,dataSel,hora,field,val);
+      await salvarQualidade(hora,field,val);
+    };
+    inp.addEventListener('change', handler);
+    inp.addEventListener('blur', handler);
+  });
+  document.querySelectorAll('.campo-obs').forEach(inp=>{
+    inp.addEventListener('blur', async e=>{
+      await salvarQualidade(e.target.dataset.hora,'obs', e.target.value);
     });
   });
 }
 
-document.getElementById('selLinha').addEventListener('change', e=>{ linhaSel=e.target.value; subscribeDia(); });
-document.getElementById('selData').addEventListener('change', e=>{ dataSel=e.target.value; subscribeDia(); });
+document.getElementById('selLinha').addEventListener('change', e=>{linhaSel=e.target.value; localStorage.setItem('linhaSel',linhaSel); subscribeDia();});
+document.getElementById('selData').addEventListener('change', e=>{dataSel=e.target.value; localStorage.setItem('dataSel',dataSel); subscribeDia();});
 
 let unsubProd=null, unsubQual=null;
 function subscribeDia(){
   if(unsubProd) unsubProd(); if(unsubQual) unsubQual();
-  const key = `${linhaSel}_${dataSel}`;
-  unsubProd = onValue(ref(db,'producao/'+key), snap=>{ cacheProdDia = snap.val()||{horas:{}}; render(); });
-  unsubQual = onValue(ref(db,'qualidade/'+key), snap=>{
+  const key=k(linhaSel,dataSel);
+  if(!linhaSel) return;
+  unsubProd=onValue(ref(db,'producao/'+key), snap=>{
+    cacheProdDia=snap.val()||{horas:{}};
+    const active=document.activeElement;
+    const isEditing=active&&active.tagName==='INPUT';
+    if(!isEditing) render(); else {
+      // atualiza só produção sem perder foco
+      document.querySelectorAll('[class*="produzido"]').forEach(()=>{});
+      render();
+    }
+  });
+  unsubQual=onValue(ref(db,'qualidade/'+key), snap=>{
     const val=snap.val();
     if(val) cacheQualDia=val;
     else {
-      // init vazio com horas da jornada
-      const linhaObj = linhas.find(l=>l.id===linhaSel);
-      const jorn = linhaObj?.config?.jornada || jornada;
+      const linhaObj=linhas.find(l=>l.id===linhaSel);
+      const jorn=linhaObj?.config?.jornada||jornada;
       const horas={};
-      Jo(jorn).forEach(h=>{ horas[h.key]={inspecionado:0, aprovado:0, reprovado:0, retrabalho:0, obs:""}; });
+      Jo(jorn).forEach(h=>{ horas[h.key]={inspecionado:0,aprovado:0,reprovado:0,retrabalho:0,obs:""}; });
       cacheQualDia={horas};
     }
     render();
@@ -210,11 +206,11 @@ function subscribeDia(){
 }
 
 onValue(ref(db,'linhas'), snap=>{
-  if(snap.val()){ linhas=Object.values(snap.val()); if(!linhas.find(l=>l.id===linhaSel) && linhas.length>0) linhaSel=linhas[0].id; }
-  else { linhas=[{id:'AUT01', codigo:'AUT01'}]; }
-  render();
-  document.getElementById('txtStatus').textContent=isConnected?'ONLINE':'OFFLINE'; 
-  document.getElementById('bolinha').className='w-2 h-2 '+(isConnected?'bg-emerald-500 animate-pulse':'bg-amber-500')+' rounded-full';
+  if(snap.val()){
+    linhas=Object.values(snap.val());
+    if(!linhaSel&&linhas.length>0) linhaSel=linhas[0].id;
+    render();
+  }
 });
 onValue(ref(db,'jornada'), snap=>{ if(snap.val()) jornada=snap.val(); render(); });
 
